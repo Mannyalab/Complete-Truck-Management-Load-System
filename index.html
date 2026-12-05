@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FleetVault Pro — Encrypted Truck & Ledger Management</title>
+  <title>Complete Truck Management Load System</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -17,34 +17,69 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
+  <!-- USER PIN LOCK OVERLAY (Shown on first visit on a device until user unlocks with PIN) -->
+  <div id="userGateModal" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 space-y-5 border border-sky-500/30 shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 text-2xl mx-auto">🚛</div>
+        <h2 class="text-lg font-bold text-white pt-1">Complete Truck Management Load System</h2>
+        <p class="text-xs text-slate-400">Apna naam select karein aur 4-digit PIN daalein (is mobile par permanent save rahega)</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Select Operator / User</label>
+          <select id="gateUserSelect" class="input-dark text-sm font-semibold"></select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Enter User PIN</label>
+          <input type="password" inputmode="numeric" maxlength="8" id="gatePinInput" placeholder="••••" onkeydown="if(event.key==='Enter') verifyAndLockUser()" class="input-dark text-center text-lg tracking-widest font-bold" />
+        </div>
+        <p id="gateErrorMsg" class="text-xs text-rose-400 hidden text-center"></p>
+      </div>
+
+      <button onclick="verifyAndLockUser()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition">
+        Unlock &amp; Save My Name on This Device
+      </button>
+      <p class="text-[11px] text-slate-500 text-center">Default PINs: Manish = <code class="text-slate-300">1111</code> | Jiju = <code class="text-slate-300">2222</code> (Vault Settings se badal sakte hain)</p>
+    </div>
+  </div>
+
   <!-- TOP NAVBAR -->
   <header class="glass sticky top-0 z-40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-bold text-lg">🚛</div>
       <div>
-        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">FleetVault <span class="text-sky-400">Pro</span></h1>
-        <p class="text-[11px] text-slate-400">AES-256-GCM Encrypted • Isolated <code class="text-sky-300">data</code> Branch Sync</p>
+        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">Complete Truck Management Load System</h1>
+        <p class="text-[11px] text-slate-400">AES-256-GCM Encrypted • Unlimited Size Git Trees Sync • Isolated <code class="text-sky-300">data</code> Branch</p>
       </div>
     </div>
 
     <div class="flex items-center gap-2 flex-wrap">
+      <!-- ACTIVE DEVICE USER BADGE -->
+      <button onclick="openUserSwitcher()" title="Switch User with PIN" class="text-xs px-3 py-1.5 rounded-full bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 flex items-center gap-1.5 font-semibold transition">
+        <span>👤</span>
+        <span id="activeUserLabel">Select User</span>
+        <span class="text-[10px] text-indigo-300/80">(Switch)</span>
+      </button>
+
       <span id="syncBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 flex items-center gap-1.5">
         <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
         <span id="syncText">Local Mode</span>
       </span>
-      <button onclick="manualSync('pull')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">⬇ Pull</button>
-      <button onclick="manualSync('push')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition">⬆ Sync Now</button>
-      <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 transition">🔐 Vault & GitHub</button>
+
+      <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 transition">🔐 Vault &amp; Users</button>
     </div>
   </header>
 
   <!-- NAVIGATION TABS -->
   <nav class="bg-slate-900/90 border-b border-slate-800 px-4 flex gap-1 overflow-x-auto">
-    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-sky-400 text-sky-400 whitespace-nowrap">📊 Dashboard & Analytics</button>
+    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-sky-400 text-sky-400 whitespace-nowrap">📊 Dashboard &amp; Analytics</button>
     <button onclick="switchTab('expenses')" id="tab-expenses" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">💸 Expenses Ledger</button>
     <button onclick="switchTab('received')" id="tab-received" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">💰 Receipts / Income</button>
-    <button onclick="switchTab('vehicles')" id="tab-vehicles" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">🚚 Fleet & Drivers</button>
-    <button onclick="switchTab('backup')" id="tab-backup" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">💾 Backup & Excel Import</button>
+    <button onclick="switchTab('vehicles')" id="tab-vehicles" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">🚚 Fleet &amp; Drivers</button>
+    <button onclick="switchTab('logs')" id="tab-logs" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">📜 Activity Logs (<span id="logCountBadge">0</span>)</button>
+    <button onclick="switchTab('backup')" id="tab-backup" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">💾 Backup &amp; Excel</button>
   </nav>
 
   <!-- MAIN CONTENT -->
@@ -53,7 +88,7 @@
     <!-- QUICK ENTRY BAR -->
     <section class="glass rounded-xl p-4">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-sky-400">+ Quick Transaction Entry</h2>
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-sky-400">+ Quick Transaction Entry (By: <span id="entryUserTag" class="text-indigo-300 underline">Manish</span>)</h2>
         <div class="flex gap-2">
           <button type="button" id="modeSpentBtn" onclick="setEntryMode('expense')" class="px-3 py-1 rounded-md text-xs font-semibold bg-rose-600 text-white">Spent (Expense)</button>
           <button type="button" id="modeRecBtn" onclick="setEntryMode('received')" class="px-3 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300">Received (Income)</button>
@@ -75,12 +110,12 @@
           <option value="Driver / Staff Advance">Driver / Staff Advance</option>
           <option value="FASTag / Toll">FASTag / Toll</option>
           <option value="DEF / Urea">DEF / Urea</option>
-          <option value="Maintenance & Repairs">Maintenance & Repairs</option>
-          <option value="Tyre & Puncture">Tyre & Puncture</option>
+          <option value="Maintenance &amp; Repairs">Maintenance &amp; Repairs</option>
+          <option value="Tyre &amp; Puncture">Tyre &amp; Puncture</option>
           <option value="Staff Salary">Staff Salary</option>
-          <option value="Trip, Loading & Freight">Trip, Loading & Freight</option>
-          <option value="RTO, Permits & Portals">RTO, Permits & Portals</option>
-          <option value="Office, Travel & Misc">Office, Travel & Misc</option>
+          <option value="Trip, Loading &amp; Freight">Trip, Loading &amp; Freight</option>
+          <option value="RTO, Permits &amp; Portals">RTO, Permits &amp; Portals</option>
+          <option value="Office, Travel &amp; Misc">Office, Travel &amp; Misc</option>
           <option value="Other / Party Payments">Other / Party Payments</option>
         </select>
         <input type="text" id="qPerson" placeholder="Driver / Party (e.g. Sachin)" class="input-dark text-sm" />
@@ -143,7 +178,7 @@
           <div id="categoryBars" class="space-y-2.5"></div>
         </div>
         <div class="glass rounded-xl p-5">
-          <h3 class="font-semibold text-white mb-3">Driver & Staff Ledger (Top 12)</h3>
+          <h3 class="font-semibold text-white mb-3">Driver &amp; Staff Ledger (Top 12)</h3>
           <div id="driverBars" class="space-y-2.5"></div>
         </div>
       </div>
@@ -153,7 +188,7 @@
     <div id="view-expenses" class="hidden space-y-4">
       <div class="glass rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
         <div class="flex flex-wrap gap-2 flex-1">
-          <input type="text" id="filterSearch" oninput="renderTables()" placeholder="Search note, driver, amount..." class="input-dark text-sm max-w-xs" />
+          <input type="text" id="filterSearch" oninput="renderTables()" placeholder="Search note, driver, user, amount..." class="input-dark text-sm max-w-xs" />
           <select id="filterVehicle" onchange="renderTables()" class="input-dark text-sm max-w-[180px]">
             <option value="">All Vehicles</option>
           </select>
@@ -175,6 +210,7 @@
                 <th class="px-4 py-3">Category</th>
                 <th class="px-4 py-3">Driver/Person</th>
                 <th class="px-4 py-3">Description</th>
+                <th class="px-4 py-3">By User</th>
                 <th class="px-4 py-3 text-right">Amount (₹)</th>
                 <th class="px-4 py-3 text-center">Action</th>
               </tr>
@@ -194,6 +230,7 @@
               <tr>
                 <th class="px-4 py-3">Date</th>
                 <th class="px-4 py-3">Party / Source Note</th>
+                <th class="px-4 py-3">By User</th>
                 <th class="px-4 py-3 text-right">Amount Received (₹)</th>
                 <th class="px-4 py-3 text-center">Action</th>
               </tr>
@@ -216,7 +253,7 @@
       </div>
 
       <div class="glass rounded-xl p-5 space-y-4">
-        <h3 class="font-semibold text-white">Driver Advance & Payment Statement</h3>
+        <h3 class="font-semibold text-white">Driver Advance &amp; Payment Statement</h3>
         <select id="driverStatementSelect" onchange="renderDriverStatement()" class="input-dark text-sm"></select>
         <div id="driverStatementSummary" class="p-3 rounded-lg bg-slate-900/80 border border-slate-800 text-sm"></div>
         <div class="max-h-80 overflow-y-auto">
@@ -230,11 +267,52 @@
       </div>
     </div>
 
-    <!-- TAB 5: BACKUP & EXCEL IMPORT -->
+    <!-- TAB 5: ACTIVITY AUDIT LOGS -->
+    <div id="view-logs" class="hidden space-y-4">
+      <div class="glass rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-white text-base">📜 Complete User Audit Trail</h3>
+          <p class="text-xs text-slate-400">Har user (Manish, Jiju, etc.) ne kis date, kitne baje, kis section mein kya add, edit ya delete kiya — sab encrypted sync hota hai.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <select id="filterLogUser" onchange="renderLogsTable()" class="input-dark text-xs max-w-[150px]">
+            <option value="">All Users</option>
+          </select>
+          <select id="filterLogAction" onchange="renderLogsTable()" class="input-dark text-xs max-w-[150px]">
+            <option value="">All Actions</option>
+            <option value="ADD">ADD</option>
+            <option value="EDIT">EDIT</option>
+            <option value="DELETE">DELETE</option>
+            <option value="USER_ADD">USER_ADD</option>
+            <option value="IMPORT">IMPORT</option>
+          </select>
+          <input type="text" id="filterLogSearch" oninput="renderLogsTable()" placeholder="Search log details..." class="input-dark text-xs max-w-[200px]" />
+        </div>
+      </div>
+
+      <div class="glass rounded-xl overflow-hidden">
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900/90 text-xs uppercase text-slate-400 sticky top-0">
+              <tr>
+                <th class="px-4 py-3">Date &amp; Exact Time</th>
+                <th class="px-4 py-3">User</th>
+                <th class="px-4 py-3">Action</th>
+                <th class="px-4 py-3">Section</th>
+                <th class="px-4 py-3">Kya Change Kiya (Detailed Summary)</th>
+              </tr>
+            </thead>
+            <tbody id="auditLogsTableBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 6: BACKUP & EXCEL IMPORT -->
     <div id="view-backup" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
       <div class="glass rounded-xl p-5 space-y-4">
-        <h3 class="font-semibold text-white">Export & Backup</h3>
-        <p class="text-xs text-slate-400">Download an AES-256-GCM encrypted snapshot or export a clean multi-sheet Excel workbook.</p>
+        <h3 class="font-semibold text-white">Export &amp; Backup</h3>
+        <p class="text-xs text-slate-400">Download an AES-256-GCM encrypted snapshot or export a clean multi-sheet Excel workbook (includes Expenses, Received &amp; Audit Logs).</p>
         <div class="flex flex-wrap gap-3">
           <button onclick="downloadEncryptedBackup()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">🔒 Download Encrypted Backup (.enc.json)</button>
           <button onclick="exportToExcel()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold">📗 Export Clean Excel (.xlsx)</button>
@@ -243,38 +321,112 @@
       </div>
 
       <div class="glass rounded-xl p-5 space-y-4">
-        <h3 class="font-semibold text-white">Restore or Import</h3>
-        <p class="text-xs text-slate-400">Import <code>clean_truck_data.json</code>, an encrypted <code>.enc.json</code> backup, or your raw Excel sheet.</p>
-        <input type="file" id="restoreFileInput" accept=".json,.xlsx,.xls" onchange="handleFileRestore(event)" class="input-dark text-sm" />
-        <button onclick="clearAllLocalData()" class="px-3 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800 text-rose-300 text-xs">⚠️ Reset Local Cache</button>
+        <h3 class="font-semibold text-white">Restore or Reload Excel Seed</h3>
+        <p class="text-xs text-slate-400">Import an encrypted <code>.enc.json</code> backup, plain JSON, or reload the pre-embedded Excel ledger.</p>
+        <input type="file" id="restoreFileInput" accept=".json" onchange="handleFileRestore(event)" class="input-dark text-sm" />
+        <div class="flex flex-wrap gap-2">
+          <button onclick="reloadBuiltInSeedData()" class="px-3 py-1.5 rounded-lg bg-sky-950/70 hover:bg-sky-900/70 border border-sky-700 text-sky-300 text-xs">🔄 Reload Pre-Loaded Excel Data (39 Receipts + 341 Expenses)</button>
+          <button onclick="clearAllLocalData()" class="px-3 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800 text-rose-300 text-xs">⚠️ Reset Local Cache</button>
+        </div>
       </div>
     </div>
   </main>
 
-  <!-- VAULT & GITHUB SETTINGS MODAL -->
-  <div id="settingsModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="glass rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-700">
+  <!-- EDIT TRANSACTION MODAL -->
+  <div id="editModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 space-y-4 border border-slate-700">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-white">🔐 Vault Encryption & GitHub Sync</h2>
-        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+        <h2 class="text-base font-bold text-white">✏️ Edit Entry (Logged Under: <span id="editUserTag" class="text-indigo-300"></span>)</h2>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
       </div>
-      <p class="text-xs text-slate-400 leading-relaxed">
-        Your Master Password and GitHub Token stay <strong>100% locally in this browser</strong>. Data is encrypted using <strong>PBKDF2 (310,000 rounds) + AES-256-GCM</strong> before pushing to <code class="text-sky-300">data.json</code> on the isolated <code class="text-sky-300">data</code> branch.
-      </p>
-
+      <input type="hidden" id="editType" />
+      <input type="hidden" id="editId" />
       <div class="space-y-3 text-sm">
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Master Encryption Password (Required for Sync & Encrypted Backups)</label>
+          <label class="block text-xs text-slate-400 mb-1">Date</label>
+          <input type="date" id="editDate" class="input-dark" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Amount (₹)</label>
+          <input type="number" step="0.01" id="editAmount" class="input-dark font-semibold" />
+        </div>
+        <div id="editExpenseOnlyFields" class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Vehicle</label>
+            <select id="editVehicle" class="input-dark"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Category</label>
+            <select id="editCategory" class="input-dark">
+              <option value="Fuel (Diesel/Petrol)">Fuel (Diesel/Petrol)</option>
+              <option value="Driver / Staff Advance">Driver / Staff Advance</option>
+              <option value="FASTag / Toll">FASTag / Toll</option>
+              <option value="DEF / Urea">DEF / Urea</option>
+              <option value="Maintenance &amp; Repairs">Maintenance &amp; Repairs</option>
+              <option value="Tyre &amp; Puncture">Tyre &amp; Puncture</option>
+              <option value="Staff Salary">Staff Salary</option>
+              <option value="Trip, Loading &amp; Freight">Trip, Loading &amp; Freight</option>
+              <option value="RTO, Permits &amp; Portals">RTO, Permits &amp; Portals</option>
+              <option value="Office, Travel &amp; Misc">Office, Travel &amp; Misc</option>
+              <option value="Other / Party Payments">Other / Party Payments</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Driver / Person</label>
+            <input type="text" id="editPerson" class="input-dark" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Description / Party Note</label>
+          <input type="text" id="editNote" class="input-dark" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeEditModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 text-sm">Cancel</button>
+        <button onclick="saveEditedEntry()" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">Save &amp; Log Change</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VAULT, GITHUB & MULTI-USER ACCESS MODAL -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="glass rounded-2xl max-w-xl w-full p-6 space-y-5 border border-slate-700 my-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">🔐 Vault Encryption, Auto-Sync &amp; Team Access</h2>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <!-- MULTI-USER ACCESS & PIN MANAGER -->
+      <div class="p-4 rounded-xl bg-slate-900/90 border border-indigo-500/30 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-indigo-300">👥 Authorized Operators &amp; PINs (Synced Across Devices)</h3>
+          <span class="text-[11px] text-slate-400">Har mobile par ek baar PIN se lock hota hai</span>
+        </div>
+        <div id="usersManageList" class="space-y-2 max-h-40 overflow-y-auto"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          <input type="text" id="newUserName" placeholder="Naya User Naam (e.g. Amit)" class="input-dark text-xs" />
+          <input type="text" inputmode="numeric" maxlength="8" id="newUserPin" placeholder="Set PIN (e.g. 3333)" class="input-dark text-xs" />
+          <button type="button" onclick="addAuthorizedUser()" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs">+ Add User Access</button>
+        </div>
+      </div>
+
+      <!-- GITHUB VAULT CONFIG -->
+      <div class="space-y-3 text-sm">
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Master Password aur GitHub Token <strong>sirf is browser mein locally</strong> save rehte hain. Data <strong>AES-256-GCM</strong> se encrypt hokar <strong>Git Blobs &amp; Trees API</strong> (NO 1 MB limit) ke zariye <code class="text-sky-300">data</code> branch par instant sync hota hai.
+        </p>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Master Encryption Password (Same password sabhi authorized mobiles par daalein)</label>
           <input type="password" id="cfgMasterPass" placeholder="Enter strong master password" class="input-dark" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">GitHub Username / Owner</label>
-            <input type="text" id="cfgOwner" placeholder="e.g. amitrathi" class="input-dark" />
+            <input type="text" id="cfgOwner" value="Mannyalab" placeholder="Mannyalab" class="input-dark" />
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Repository Name</label>
-            <input type="text" id="cfgRepo" placeholder="e.g. fleet-ledger" class="input-dark" />
+            <input type="text" id="cfgRepo" value="Complete-Truck-Management-Load-System" placeholder="Complete-Truck-Management-Load-System" class="input-dark" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -288,59 +440,260 @@
           </div>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">GitHub Fine-Grained Personal Access Token (Contents: Read & Write)</label>
+          <label class="block text-xs text-slate-400 mb-1">GitHub Fine-Grained Personal Access Token (Contents: Read &amp; Write)</label>
           <input type="password" id="cfgToken" placeholder="github_pat_..." class="input-dark" />
         </div>
-        <label class="flex items-center gap-2 text-xs text-slate-300 pt-1">
-          <input type="checkbox" id="cfgAutoSync" checked class="rounded" />
-          Enable instant automatic background sync on every change
-        </label>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 text-sm">Cancel</button>
-        <button onclick="saveVaultConfig()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm">Save & Connect</button>
+        <button onclick="saveVaultConfig()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm">Save &amp; Enable Instant Sync</button>
       </div>
     </div>
   </div>
 
 <script>
-// ==================== STATE & STORAGE KEYS ====================
-const STORAGE_DATA_KEY = 'fleetvault_ledger_v1';
-const STORAGE_CFG_KEY  = 'fleetvault_config_v1';
+// ==================== PRE-FILLED EXCEL LEDGER DATA (39 RECEIPTS + 341 EXPENSES) ====================
+const INITIAL_EXCEL_DATA = {"meta": {"version": 1, "source": "truck expenses-3-2.xlsx", "exportedAt": "2026-12-05T11:07:00+05:30", "title": "Complete Truck Management Load System", "updatedAt": "2026-12-05T11:27:00+05:30"}, "vehicles": ["Truck 4471", "Truck 9164", "Truck 9961", "Truck 6671", "Vitara 9220", "General / Unassigned"], "received": [{"id": "REC-001", "date": "2026-07-21", "month": "2026-07", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-002", "date": "2026-07-23", "month": "2026-07", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-003", "date": "2026-07-24", "month": "2026-07", "amount": 39750.0, "party_or_note": "M enterprises cement kamthi"}, {"id": "REC-004", "date": "2026-07-29", "month": "2026-07", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-005", "date": "2026-08-02", "month": "2026-08", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-006", "date": "2026-08-08", "month": "2026-08", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-007", "date": "2026-08-12", "month": "2026-08", "amount": 7000.0, "party_or_note": "(cash)"}, {"id": "REC-008", "date": "2026-08-12", "month": "2026-08", "amount": 10000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-009", "date": "2026-08-15", "month": "2026-08", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-010", "date": "2026-08-18", "month": "2026-08", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-011", "date": "2026-08-22", "month": "2026-08", "amount": 21840.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-012", "date": "2026-08-23", "month": "2026-08", "amount": 15000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-013", "date": "2026-08-25", "month": "2026-08", "amount": 10000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-014", "date": "2026-08-27", "month": "2026-08", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-015", "date": "2026-08-30", "month": "2026-08", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-016", "date": "2026-09-01", "month": "2026-09", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-017", "date": "2026-09-07", "month": "2026-09", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-018", "date": "2026-09-14", "month": "2026-09", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-019", "date": "2026-09-20", "month": "2026-09", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-020", "date": "2026-09-22", "month": "2026-09", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-021", "date": "2026-09-25", "month": "2026-09", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-022", "date": "2026-09-26", "month": "2026-09", "amount": 15000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-023", "date": "2026-09-27", "month": "2026-09", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-024", "date": "2026-09-30", "month": "2026-09", "amount": 49000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-025", "date": "2026-10-04", "month": "2026-10", "amount": 20000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-026", "date": "2026-10-05", "month": "2026-10", "amount": 49000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-027", "date": "2026-10-07", "month": "2026-10", "amount": 49000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-028", "date": "2026-10-09", "month": "2026-10", "amount": 49000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-029", "date": "2026-10-11", "month": "2026-10", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-030", "date": "2026-10-17", "month": "2026-10", "amount": 49000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-031", "date": "2026-10-21", "month": "2026-10", "amount": 25000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-032", "date": "2026-10-30", "month": "2026-10", "amount": 100000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-033", "date": "2026-11-06", "month": "2026-11", "amount": 4000.0, "party_or_note": "tyre"}, {"id": "REC-034", "date": "2026-11-07", "month": "2026-11", "amount": 98000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-035", "date": "2026-11-14", "month": "2026-11", "amount": 50000.0, "party_or_note": "seeta minerals"}, {"id": "REC-036", "date": "2026-11-15", "month": "2026-11", "amount": 50000.0, "party_or_note": "seeta minerals"}, {"id": "REC-037", "date": "2026-11-17", "month": "2026-11", "amount": 100000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-038", "date": "2026-11-22", "month": "2026-11", "amount": 100000.0, "party_or_note": "Client / General Receipt"}, {"id": "REC-039", "date": "2026-11-27", "month": "2026-11", "amount": 100000.0, "party_or_note": "Client / General Receipt"}], "expenses": [{"id": "EXP-001", "date": "2026-07-21", "month": "2026-07", "amount": 5000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-002", "date": "2026-07-21", "month": "2026-07", "amount": 1000.0, "description": "fasttag (4471)", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-003", "date": "2026-07-23", "month": "2026-07", "amount": 16833.0, "description": "servicing jaika malgaon", "vehicle": "General / Unassigned", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-004", "date": "2026-07-23", "month": "2026-07", "amount": 12450.0, "description": "disel(4471)", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-005", "date": "2026-07-23", "month": "2026-07", "amount": 1000.0, "description": "Rajesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Rajesh"}, {"id": "EXP-006", "date": "2026-07-24", "month": "2026-07", "amount": 10000.0, "description": "chalan", "vehicle": "General / Unassigned", "category": "RTO, Permits & Portals", "person": ""}, {"id": "EXP-007", "date": "2026-07-25", "month": "2026-07", "amount": 3985.0, "description": "disel(4471)", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-008", "date": "2026-07-25", "month": "2026-07", "amount": 5000.0, "description": "Sachin", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sachin"}, {"id": "EXP-009", "date": "2026-07-25", "month": "2026-07", "amount": 3000.0, "description": "petrol vitara tumsar", "vehicle": "Vitara 9220", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-010", "date": "2026-07-25", "month": "2026-07", "amount": 7461.0, "description": "disel(4471)", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-011", "date": "2026-07-26", "month": "2026-07", "amount": 2000.0, "description": "Salam advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Salam"}, {"id": "EXP-012", "date": "2026-07-27", "month": "2026-07", "amount": 1500.0, "description": "Sachin advance (puncture)", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-013", "date": "2026-07-27", "month": "2026-07", "amount": 9107.0, "description": "disel (9961)", "vehicle": "Truck 9961", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-014", "date": "2026-07-29", "month": "2026-07", "amount": 4000.0, "description": "(raja advance)", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Raja"}, {"id": "EXP-015", "date": "2026-07-29", "month": "2026-07", "amount": 1000.0, "description": "fasttag (9961)", "vehicle": "Truck 9961", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-016", "date": "2026-07-30", "month": "2026-07", "amount": 500.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-017", "date": "2026-07-31", "month": "2026-07", "amount": 4000.0, "description": "raja advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Raja"}, {"id": "EXP-018", "date": "2026-07-31", "month": "2026-07", "amount": 12790.0, "description": "disel (9961)", "vehicle": "Truck 9961", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-019", "date": "2026-07-31", "month": "2026-07", "amount": 1000.0, "description": "fasttag", "vehicle": "General / Unassigned", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-020", "date": "2026-08-01", "month": "2026-08", "amount": 5000.0, "description": "raja advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Raja"}, {"id": "EXP-021", "date": "2026-08-02", "month": "2026-08", "amount": 2000.0, "description": "Raja advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Raja"}, {"id": "EXP-022", "date": "2026-08-02", "month": "2026-08", "amount": 2236.0, "description": "IRCTC raipur", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": ""}, {"id": "EXP-023", "date": "2026-08-03", "month": "2026-08", "amount": 6071.0, "description": "disel (9961)", "vehicle": "Truck 9961", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-024", "date": "2026-08-04", "month": "2026-08", "amount": 1000.0, "description": "fastag (4471)", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-025", "date": "2026-08-04", "month": "2026-08", "amount": 2000.0, "description": "raja (advance )", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Raja"}, {"id": "EXP-026", "date": "2026-08-04", "month": "2026-08", "amount": 431.0, "description": "Arya motors (4471)", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-027", "date": "2026-08-05", "month": "2026-08", "amount": 300.0, "description": "print", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": ""}, {"id": "EXP-028", "date": "2026-08-08", "month": "2026-08", "amount": 3983.0, "description": "disel (4471)", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-029", "date": "2026-08-08", "month": "2026-08", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-030", "date": "2026-08-08", "month": "2026-08", "amount": 4200.0, "description": "empire trans logistics", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": ""}, {"id": "EXP-031", "date": "2026-08-08", "month": "2026-08", "amount": 7200.0, "description": "saniya madam", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Saniya"}, {"id": "EXP-032", "date": "2026-08-08", "month": "2026-08", "amount": 30.0, "description": "saniya xerox", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": "Saniya"}, {"id": "EXP-033", "date": "2026-08-09", "month": "2026-08", "amount": 700.0, "description": "Raja advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Raja"}, {"id": "EXP-034", "date": "2026-08-12", "month": "2026-08", "amount": 3972.0, "description": "disel (4471)", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-035", "date": "2026-08-12", "month": "2026-08", "amount": 1000.0, "description": "advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": ""}, {"id": "EXP-036", "date": "2026-08-12", "month": "2026-08", "amount": 500.0, "description": "(Sachin puncture advance)", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-037", "date": "2026-08-12", "month": "2026-08", "amount": 4800.0, "description": "saniya courier", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": "Saniya"}, {"id": "EXP-038", "date": "2026-08-13", "month": "2026-08", "amount": 2500.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-039", "date": "2026-08-13", "month": "2026-08", "amount": 5955.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-040", "date": "2026-08-14", "month": "2026-08", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-041", "date": "2026-08-14", "month": "2026-08", "amount": 4047.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-042", "date": "2026-08-15", "month": "2026-08", "amount": 5000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-043", "date": "2026-08-16", "month": "2026-08", "amount": 996.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-044", "date": "2026-08-16", "month": "2026-08", "amount": 7445.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-045", "date": "2026-08-16", "month": "2026-08", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-046", "date": "2026-08-17", "month": "2026-08", "amount": 405.0, "description": "xerox sana", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": "Saniya"}, {"id": "EXP-047", "date": "2026-08-17", "month": "2026-08", "amount": 1650.0, "description": "azhar, 9164, side palti,hawa, greece", "vehicle": "Truck 9164", "category": "Tyre & Puncture", "person": "Azhar"}, {"id": "EXP-048", "date": "2026-08-18", "month": "2026-08", "amount": 1050.0, "description": "azhar: kata,bilti, loading", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": "Azhar"}, {"id": "EXP-049", "date": "2026-08-18", "month": "2026-08", "amount": 1500.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-050", "date": "2026-08-18", "month": "2026-08", "amount": 4964.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-051", "date": "2026-08-18", "month": "2026-08", "amount": 1809.0, "description": "full urea 9164", "vehicle": "Truck 9164", "category": "DEF / Urea", "person": ""}, {"id": "EXP-052", "date": "2026-08-18", "month": "2026-08", "amount": 2950.0, "description": "dinesh advance 9164", "vehicle": "Truck 9164", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-053", "date": "2026-08-19", "month": "2026-08", "amount": 1000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-054", "date": "2026-08-19", "month": "2026-08", "amount": 2500.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-055", "date": "2026-08-20", "month": "2026-08", "amount": 1500.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-056", "date": "2026-08-21", "month": "2026-08", "amount": 3000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-057", "date": "2026-08-22", "month": "2026-08", "amount": 21840.0, "description": "sachin (3.12 tonne x 7000)", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": "Sachin"}, {"id": "EXP-058", "date": "2026-08-22", "month": "2026-08", "amount": 950.0, "description": "Sachin tyre puncher", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": "Sachin"}, {"id": "EXP-059", "date": "2026-08-23", "month": "2026-08", "amount": 10492.0, "description": "Happy Singh RTO", "vehicle": "General / Unassigned", "category": "RTO, Permits & Portals", "person": ""}, {"id": "EXP-060", "date": "2026-08-23", "month": "2026-08", "amount": 300.0, "description": "Sachin greece", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sachin"}, {"id": "EXP-061", "date": "2026-08-25", "month": "2026-08", "amount": 1000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-062", "date": "2026-08-25", "month": "2026-08", "amount": 1000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-063", "date": "2026-08-25", "month": "2026-08", "amount": 3000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-064", "date": "2026-08-25", "month": "2026-08", "amount": 5100.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-065", "date": "2026-08-27", "month": "2026-08", "amount": 450.0, "description": "Sachin puncture", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": "Sachin"}, {"id": "EXP-066", "date": "2026-08-27", "month": "2026-08", "amount": 12409.0, "description": "disel Sachin 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": "Sachin"}, {"id": "EXP-067", "date": "2026-08-27", "month": "2026-08", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-068", "date": "2026-08-27", "month": "2026-08", "amount": 1000.0, "description": "fasttag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-069", "date": "2026-08-28", "month": "2026-08", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-070", "date": "2026-08-28", "month": "2026-08", "amount": 1050.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-071", "date": "2026-08-29", "month": "2026-08", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-072", "date": "2026-08-30", "month": "2026-08", "amount": 2000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-073", "date": "2026-08-30", "month": "2026-08", "amount": 2950.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-074", "date": "2026-08-30", "month": "2026-08", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-075", "date": "2026-08-30", "month": "2026-08", "amount": 5000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-076", "date": "2026-08-30", "month": "2026-08", "amount": 1004.0, "description": "urea 9164", "vehicle": "Truck 9164", "category": "DEF / Urea", "person": ""}, {"id": "EXP-077", "date": "2026-08-31", "month": "2026-08", "amount": 1400.0, "description": "urea bucket 4471", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-078", "date": "2026-08-31", "month": "2026-08", "amount": 210.0, "description": "tumsar sai dhaba", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": ""}, {"id": "EXP-079", "date": "2026-08-31", "month": "2026-08", "amount": 200.0, "description": "sonu driver", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sonu"}, {"id": "EXP-080", "date": "2026-08-31", "month": "2026-08", "amount": 5057.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-081", "date": "2026-08-31", "month": "2026-08", "amount": 1500.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-082", "date": "2026-09-01", "month": "2026-09", "amount": 3500.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-083", "date": "2026-09-01", "month": "2026-09", "amount": 300.0, "description": "greece", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": ""}, {"id": "EXP-084", "date": "2026-09-01", "month": "2026-09", "amount": 3000.0, "description": "azhar", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Azhar"}, {"id": "EXP-085", "date": "2026-09-02", "month": "2026-09", "amount": 100.0, "description": "sonu driver", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sonu"}, {"id": "EXP-086", "date": "2026-09-03", "month": "2026-09", "amount": 1000.0, "description": "fasttag (4471)", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-087", "date": "2026-09-03", "month": "2026-09", "amount": 3000.0, "description": "fasttag (9164)", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-088", "date": "2026-09-04", "month": "2026-09", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-089", "date": "2026-09-04", "month": "2026-09", "amount": 550.0, "description": "service 9164", "vehicle": "Truck 9164", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-090", "date": "2026-09-06", "month": "2026-09", "amount": 8000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-091", "date": "2026-09-07", "month": "2026-09", "amount": 2000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-092", "date": "2026-09-07", "month": "2026-09", "amount": 1000.0, "description": "saniya advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Saniya"}, {"id": "EXP-093", "date": "2026-09-08", "month": "2026-09", "amount": 5000.0, "description": "saniya advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Saniya"}, {"id": "EXP-094", "date": "2026-09-08", "month": "2026-09", "amount": 5700.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-095", "date": "2026-09-08", "month": "2026-09", "amount": 300.0, "description": "Sachin", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sachin"}, {"id": "EXP-096", "date": "2026-09-09", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-097", "date": "2026-09-10", "month": "2026-09", "amount": 4000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-098", "date": "2026-09-12", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-099", "date": "2026-09-13", "month": "2026-09", "amount": 800.0, "description": "Sachin welding", "vehicle": "General / Unassigned", "category": "Maintenance & Repairs", "person": "Sachin"}, {"id": "EXP-100", "date": "2026-09-13", "month": "2026-09", "amount": 220.0, "description": "saniya stationary", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": "Saniya"}, {"id": "EXP-101", "date": "2026-09-14", "month": "2026-09", "amount": 3000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-102", "date": "2026-09-15", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-103", "date": "2026-09-15", "month": "2026-09", "amount": 500.0, "description": "saniya xerox", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": "Saniya"}, {"id": "EXP-104", "date": "2026-09-15", "month": "2026-09", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-105", "date": "2026-09-16", "month": "2026-09", "amount": 1000.0, "description": "fasttag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-106", "date": "2026-09-16", "month": "2026-09", "amount": 300.0, "description": "Sachin puncture", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": "Sachin"}, {"id": "EXP-107", "date": "2026-09-16", "month": "2026-09", "amount": 800.0, "description": "4471 side palti", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-108", "date": "2026-09-17", "month": "2026-09", "amount": 1000.0, "description": "9164 fastag", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-109", "date": "2026-09-17", "month": "2026-09", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-110", "date": "2026-09-20", "month": "2026-09", "amount": 2000.0, "description": "blackbuck (9164)", "vehicle": "Truck 9164", "category": "RTO, Permits & Portals", "person": ""}, {"id": "EXP-111", "date": "2026-09-20", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-112", "date": "2026-09-20", "month": "2026-09", "amount": 5000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-113", "date": "2026-09-20", "month": "2026-09", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-114", "date": "2026-09-21", "month": "2026-09", "amount": 4963.0, "description": "4471 disel", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-115", "date": "2026-09-21", "month": "2026-09", "amount": 650.0, "description": "tyre puncher 4471", "vehicle": "Truck 4471", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-116", "date": "2026-09-21", "month": "2026-09", "amount": 2500.0, "description": "servicing 9164", "vehicle": "Truck 9164", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-117", "date": "2026-09-21", "month": "2026-09", "amount": 10000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-118", "date": "2026-09-22", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-119", "date": "2026-09-22", "month": "2026-09", "amount": 1000.0, "description": "fasttag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-120", "date": "2026-09-22", "month": "2026-09", "amount": 5000.0, "description": "Sachin disel", "vehicle": "General / Unassigned", "category": "Fuel (Diesel/Petrol)", "person": "Sachin"}, {"id": "EXP-121", "date": "2026-09-22", "month": "2026-09", "amount": 10000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-122", "date": "2026-09-23", "month": "2026-09", "amount": 12242.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-123", "date": "2026-09-23", "month": "2026-09", "amount": 2000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-124", "date": "2026-09-24", "month": "2026-09", "amount": 1000.0, "description": "saniya advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Saniya"}, {"id": "EXP-125", "date": "2026-09-24", "month": "2026-09", "amount": 5562.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-126", "date": "2026-09-24", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-127", "date": "2026-09-25", "month": "2026-09", "amount": 4963.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-128", "date": "2026-09-25", "month": "2026-09", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-129", "date": "2026-09-25", "month": "2026-09", "amount": 4467.0, "description": "disel4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-130", "date": "2026-09-26", "month": "2026-09", "amount": 12662.0, "description": "def filter change 4471", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-131", "date": "2026-09-26", "month": "2026-09", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-132", "date": "2026-09-27", "month": "2026-09", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-133", "date": "2026-09-27", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-134", "date": "2026-09-27", "month": "2026-09", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-135", "date": "2026-09-28", "month": "2026-09", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-136", "date": "2026-09-28", "month": "2026-09", "amount": 570.0, "description": "tyre puncture", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-137", "date": "2026-09-28", "month": "2026-09", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-138", "date": "2026-09-29", "month": "2026-09", "amount": 4000.0, "description": "fastag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-139", "date": "2026-09-29", "month": "2026-09", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-140", "date": "2026-09-29", "month": "2026-09", "amount": 14829.0, "description": "disel 9164 ramtek", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-141", "date": "2026-09-29", "month": "2026-09", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-142", "date": "2026-09-29", "month": "2026-09", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-143", "date": "2026-09-29", "month": "2026-09", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-144", "date": "2026-09-30", "month": "2026-09", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-145", "date": "2026-09-30", "month": "2026-09", "amount": 14829.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-146", "date": "2026-09-30", "month": "2026-09", "amount": 3000.0, "description": "petrol 9220", "vehicle": "Vitara 9220", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-147", "date": "2026-09-30", "month": "2026-09", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-148", "date": "2026-09-30", "month": "2026-09", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-149", "date": "2026-10-02", "month": "2026-10", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-150", "date": "2026-10-03", "month": "2026-10", "amount": 9927.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-151", "date": "2026-10-03", "month": "2026-10", "amount": 2200.0, "description": "urea pump 4471", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-152", "date": "2026-10-03", "month": "2026-10", "amount": 550.0, "description": "hawa greese azhar 9164", "vehicle": "Truck 9164", "category": "Tyre & Puncture", "person": "Azhar"}, {"id": "EXP-153", "date": "2026-10-03", "month": "2026-10", "amount": 1800.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-154", "date": "2026-10-03", "month": "2026-10", "amount": 2150.0, "description": "urea azhar 9164", "vehicle": "Truck 9164", "category": "DEF / Urea", "person": "Azhar"}, {"id": "EXP-155", "date": "2026-10-04", "month": "2026-10", "amount": 4900.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-156", "date": "2026-10-04", "month": "2026-10", "amount": 11620.0, "description": "dinesh azhar salary", "vehicle": "General / Unassigned", "category": "Staff Salary", "person": "Dinesh"}, {"id": "EXP-157", "date": "2026-10-04", "month": "2026-10", "amount": 2000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-158", "date": "2026-10-04", "month": "2026-10", "amount": 1500.0, "description": "fasttag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-159", "date": "2026-10-05", "month": "2026-10", "amount": 14848.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-160", "date": "2026-10-05", "month": "2026-10", "amount": 2000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-161", "date": "2026-10-05", "month": "2026-10", "amount": 3000.0, "description": "petrol 9220", "vehicle": "Vitara 9220", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-162", "date": "2026-10-05", "month": "2026-10", "amount": 3600.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-163", "date": "2026-10-06", "month": "2026-10", "amount": 5230.0, "description": "Saniya payment and 1500 advance", "vehicle": "General / Unassigned", "category": "Staff Salary", "person": "Saniya"}, {"id": "EXP-164", "date": "2026-10-06", "month": "2026-10", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-165", "date": "2026-10-06", "month": "2026-10", "amount": 1800.0, "description": "hub bolt", "vehicle": "General / Unassigned", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-166", "date": "2026-10-06", "month": "2026-10", "amount": 4949.0, "description": "disel 9164 Azhar", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": "Azhar"}, {"id": "EXP-167", "date": "2026-10-07", "month": "2026-10", "amount": 9927.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-168", "date": "2026-10-07", "month": "2026-10", "amount": 500.0, "description": "tyre bolt", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-169", "date": "2026-10-08", "month": "2026-10", "amount": 300.0, "description": "greese 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-170", "date": "2026-10-07", "month": "2026-10", "amount": 2000.0, "description": "fastag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-171", "date": "2026-10-07", "month": "2026-10", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-172", "date": "2026-10-07", "month": "2026-10", "amount": 4943.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-173", "date": "2026-10-08", "month": "2026-10", "amount": 9927.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-174", "date": "2026-10-08", "month": "2026-10", "amount": 10000.0, "description": "sachin 5 tonne", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": "Sachin"}, {"id": "EXP-175", "date": "2026-10-09", "month": "2026-10", "amount": 2000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-176", "date": "2026-10-09", "month": "2026-10", "amount": 1500.0, "description": "fasttag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-177", "date": "2026-10-09", "month": "2026-10", "amount": 8897.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-178", "date": "2026-10-09", "month": "2026-10", "amount": 2000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-179", "date": "2026-10-09", "month": "2026-10", "amount": 10114.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-180", "date": "2026-10-09", "month": "2026-10", "amount": 5000.0, "description": "azhar salary", "vehicle": "General / Unassigned", "category": "Staff Salary", "person": "Azhar"}, {"id": "EXP-181", "date": "2026-10-10", "month": "2026-10", "amount": 650.0, "description": "tyre puncture 9164", "vehicle": "Truck 9164", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-182", "date": "2026-10-10", "month": "2026-10", "amount": 12700.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-183", "date": "2026-10-11", "month": "2026-10", "amount": 9000.0, "description": "nirdosh 4 tonne", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": "Nirdosh"}, {"id": "EXP-184", "date": "2026-10-11", "month": "2026-10", "amount": 5056.0, "description": "sachin disel", "vehicle": "General / Unassigned", "category": "Fuel (Diesel/Petrol)", "person": "Sachin"}, {"id": "EXP-185", "date": "2026-10-12", "month": "2026-10", "amount": 9958.0, "description": "sachin disel", "vehicle": "General / Unassigned", "category": "Fuel (Diesel/Petrol)", "person": "Sachin"}, {"id": "EXP-186", "date": "2026-10-13", "month": "2026-10", "amount": 3000.0, "description": "petrol 9220", "vehicle": "Vitara 9220", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-187", "date": "2026-10-13", "month": "2026-10", "amount": 6000.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-188", "date": "2026-10-13", "month": "2026-10", "amount": 8000.0, "description": "disel 9164 azhar (600 pending)", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": "Azhar"}, {"id": "EXP-189", "date": "2026-10-13", "month": "2026-10", "amount": 3000.0, "description": "petrol 9220", "vehicle": "Vitara 9220", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-190", "date": "2026-10-13", "month": "2026-10", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-191", "date": "2026-10-14", "month": "2026-10", "amount": 12272.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-192", "date": "2026-10-14", "month": "2026-10", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-193", "date": "2026-10-14", "month": "2026-10", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-194", "date": "2026-10-14", "month": "2026-10", "amount": 700.0, "description": "Saniya advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Saniya"}, {"id": "EXP-195", "date": "2026-10-15", "month": "2026-10", "amount": 1800.0, "description": "urea 4471", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-196", "date": "2026-10-15", "month": "2026-10", "amount": 2000.0, "description": "fastag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-197", "date": "2026-10-17", "month": "2026-10", "amount": 2000.0, "description": "Sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-198", "date": "2026-10-17", "month": "2026-10", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-199", "date": "2026-10-18", "month": "2026-10", "amount": 500.0, "description": "shankar balaghat mining", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Shankar"}, {"id": "EXP-200", "date": "2026-10-19", "month": "2026-10", "amount": 12000.0, "description": "nirdosh 6 tonne", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": "Nirdosh"}, {"id": "EXP-201", "date": "2026-10-19", "month": "2026-10", "amount": 300.0, "description": "Saniya file", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": "Saniya"}, {"id": "EXP-202", "date": "2026-10-19", "month": "2026-10", "amount": 3034.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-203", "date": "2026-10-20", "month": "2026-10", "amount": 50.0, "description": "Saniya tape", "vehicle": "General / Unassigned", "category": "Office, Travel & Misc", "person": "Saniya"}, {"id": "EXP-204", "date": "2026-10-20", "month": "2026-10", "amount": 4500.0, "description": "lifting ceiling tumsar", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": ""}, {"id": "EXP-205", "date": "2026-10-20", "month": "2026-10", "amount": 500.0, "description": "dinesh Dussehra", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-206", "date": "2026-10-20", "month": "2026-10", "amount": 500.0, "description": "Sachin Dussehra", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-207", "date": "2026-10-21", "month": "2026-10", "amount": 7670.0, "description": "Sachin disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": "Sachin"}, {"id": "EXP-208", "date": "2026-10-21", "month": "2026-10", "amount": 3000.0, "description": "vijay sachin 1500*2 ukwa", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sachin"}, {"id": "EXP-209", "date": "2026-10-21", "month": "2026-10", "amount": 8000.0, "description": "sachin pauniya 3.75 tonne", "vehicle": "General / Unassigned", "category": "Trip, Loading & Freight", "person": "Sachin"}, {"id": "EXP-210", "date": "2026-10-22", "month": "2026-10", "amount": 300.0, "description": "greese 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-211", "date": "2026-10-22", "month": "2026-10", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-212", "date": "2026-10-22", "month": "2026-10", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-213", "date": "2026-10-23", "month": "2026-10", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-214", "date": "2026-10-24", "month": "2026-10", "amount": 7586.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-215", "date": "2026-10-25", "month": "2026-10", "amount": 15000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-216", "date": "2026-10-26", "month": "2026-10", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-217", "date": "2026-10-27", "month": "2026-10", "amount": 2500.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-218", "date": "2026-10-27", "month": "2026-10", "amount": 2000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-219", "date": "2026-10-27", "month": "2026-10", "amount": 3000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-220", "date": "2026-10-27", "month": "2026-10", "amount": 1500.0, "description": "fasttag 4471", "vehicle": "Truck 4471", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-221", "date": "2026-10-28", "month": "2026-10", "amount": 500.0, "description": "bulb 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-222", "date": "2026-10-28", "month": "2026-10", "amount": 1500.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-223", "date": "2026-10-29", "month": "2026-10", "amount": 850.0, "description": "tyre puncture 4471", "vehicle": "Truck 4471", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-224", "date": "2026-10-29", "month": "2026-10", "amount": 2000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-225", "date": "2026-10-30", "month": "2026-10", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-226", "date": "2026-10-30", "month": "2026-10", "amount": 10227.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-227", "date": "2026-10-31", "month": "2026-10", "amount": 2000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-228", "date": "2026-10-31", "month": "2026-10", "amount": 2000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-229", "date": "2026-11-01", "month": "2026-11", "amount": 10227.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-230", "date": "2026-11-01", "month": "2026-11", "amount": 670.0, "description": "tyre puncture 9164", "vehicle": "Truck 9164", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-231", "date": "2026-11-02", "month": "2026-11", "amount": 2000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-232", "date": "2026-11-02", "month": "2026-11", "amount": 1060.0, "description": "spare parts 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-233", "date": "2026-11-02", "month": "2026-11", "amount": 2400.0, "description": "servicing 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-234", "date": "2026-11-02", "month": "2026-11", "amount": 10227.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-235", "date": "2026-11-03", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-236", "date": "2026-11-03", "month": "2026-11", "amount": 5113.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-237", "date": "2026-11-03", "month": "2026-11", "amount": 8000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-238", "date": "2026-11-03", "month": "2026-11", "amount": 3000.0, "description": "mithilesh", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Mithilesh"}, {"id": "EXP-239", "date": "2026-11-05", "month": "2026-11", "amount": 6068.0, "description": "Disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-240", "date": "2026-11-05", "month": "2026-11", "amount": 3036.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-241", "date": "2026-11-05", "month": "2026-11", "amount": 11249.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-242", "date": "2026-11-05", "month": "2026-11", "amount": 4000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-243", "date": "2026-11-06", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-244", "date": "2026-11-06", "month": "2026-11", "amount": 4000.0, "description": "sachin vijay", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sachin"}, {"id": "EXP-245", "date": "2026-11-06", "month": "2026-11", "amount": 500.0, "description": "sachin mangal driver new", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sachin"}, {"id": "EXP-246", "date": "2026-11-06", "month": "2026-11", "amount": 2500.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-247", "date": "2026-11-07", "month": "2026-11", "amount": 10000.0, "description": "dinesh salary", "vehicle": "General / Unassigned", "category": "Staff Salary", "person": "Dinesh"}, {"id": "EXP-248", "date": "2026-11-07", "month": "2026-11", "amount": 4500.0, "description": "azhar salary", "vehicle": "General / Unassigned", "category": "Staff Salary", "person": "Azhar"}, {"id": "EXP-249", "date": "2026-11-07", "month": "2026-11", "amount": 5366.0, "description": "Saniya salary", "vehicle": "General / Unassigned", "category": "Staff Salary", "person": "Saniya"}, {"id": "EXP-250", "date": "2026-11-07", "month": "2026-11", "amount": 36000.0, "description": "Wahid yasin sundhartola", "vehicle": "General / Unassigned", "category": "RTO, Permits & Portals", "person": "Wahid"}, {"id": "EXP-251", "date": "2026-11-07", "month": "2026-11", "amount": 25000.0, "description": "sachin salary", "vehicle": "General / Unassigned", "category": "Staff Salary", "person": "Sachin"}, {"id": "EXP-252", "date": "2026-11-07", "month": "2026-11", "amount": 300.0, "description": "sachin tyre phata", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": "Sachin"}, {"id": "EXP-253", "date": "2026-11-07", "month": "2026-11", "amount": 4090.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-254", "date": "2026-11-11", "month": "2026-11", "amount": 10116.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-255", "date": "2026-11-11", "month": "2026-11", "amount": 1400.0, "description": "urea 9164", "vehicle": "Truck 9164", "category": "DEF / Urea", "person": ""}, {"id": "EXP-256", "date": "2026-12-11", "month": "2026-12", "amount": 1400.0, "description": "urea 4471", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-257", "date": "2026-11-13", "month": "2026-11", "amount": 3750.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-258", "date": "2026-11-13", "month": "2026-11", "amount": 500.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-259", "date": "2026-11-13", "month": "2026-11", "amount": 11949.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-260", "date": "2026-11-13", "month": "2026-11", "amount": 10118.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-261", "date": "2026-11-13", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-262", "date": "2026-11-14", "month": "2026-11", "amount": 9700.0, "description": "raunak bharne", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Raunak"}, {"id": "EXP-263", "date": "2026-11-14", "month": "2026-11", "amount": 14090.0, "description": "tata motors 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-264", "date": "2026-11-14", "month": "2026-11", "amount": 140.0, "description": "led 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-265", "date": "2026-11-14", "month": "2026-11", "amount": 29409.0, "description": "chaudhari fuel", "vehicle": "General / Unassigned", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-266", "date": "2026-11-14", "month": "2026-11", "amount": 500.0, "description": "greese 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-267", "date": "2026-11-15", "month": "2026-11", "amount": 10204.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-268", "date": "2026-11-15", "month": "2026-11", "amount": 6000.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-269", "date": "2026-11-15", "month": "2026-11", "amount": 1000.0, "description": "sanket dhotre", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sanket"}, {"id": "EXP-270", "date": "2026-11-15", "month": "2026-11", "amount": 12644.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-271", "date": "2026-11-16", "month": "2026-11", "amount": 4780.0, "description": "preet motors jack & lever", "vehicle": "General / Unassigned", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-272", "date": "2026-11-16", "month": "2026-11", "amount": 2200.0, "description": "vikas tyre powder", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-273", "date": "2026-11-16", "month": "2026-11", "amount": 700.0, "description": "bhimraj halogen", "vehicle": "General / Unassigned", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-274", "date": "2026-11-17", "month": "2026-11", "amount": 2360.0, "description": "coal india registration", "vehicle": "General / Unassigned", "category": "RTO, Permits & Portals", "person": ""}, {"id": "EXP-275", "date": "2026-11-17", "month": "2026-11", "amount": 4200.0, "description": "urea 3 bucket", "vehicle": "General / Unassigned", "category": "DEF / Urea", "person": ""}, {"id": "EXP-276", "date": "2026-11-17", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-277", "date": "2026-11-17", "month": "2026-11", "amount": 7468.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-278", "date": "2026-11-17", "month": "2026-11", "amount": 10000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-279", "date": "2026-11-17", "month": "2026-11", "amount": 1300.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-280", "date": "2026-11-18", "month": "2026-11", "amount": 950.0, "description": "dinesh tyre puncture", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": "Dinesh"}, {"id": "EXP-281", "date": "2026-11-18", "month": "2026-11", "amount": 1150.0, "description": "tyre puncture", "vehicle": "General / Unassigned", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-282", "date": "2026-11-18", "month": "2026-11", "amount": 1210.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-283", "date": "2026-11-18", "month": "2026-11", "amount": 7303.0, "description": "disel 9164", "vehicle": "Truck 9164", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-284", "date": "2026-11-18", "month": "2026-11", "amount": 4000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-285", "date": "2026-11-18", "month": "2026-11", "amount": 7585.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-286", "date": "2026-11-18", "month": "2026-11", "amount": 1500.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-287", "date": "2026-11-19", "month": "2026-11", "amount": 1510.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-288", "date": "2026-11-19", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-289", "date": "2026-11-19", "month": "2026-11", "amount": 240.0, "description": "sachin bolt", "vehicle": "General / Unassigned", "category": "Maintenance & Repairs", "person": "Sachin"}, {"id": "EXP-290", "date": "2026-11-19", "month": "2026-11", "amount": 1000.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-291", "date": "2026-11-19", "month": "2026-11", "amount": 200.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-292", "date": "2026-11-19", "month": "2026-11", "amount": 4550.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-293", "date": "2026-11-20", "month": "2026-11", "amount": 7585.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-294", "date": "2026-11-20", "month": "2026-11", "amount": 8260.0, "description": "mjuction", "vehicle": "General / Unassigned", "category": "RTO, Permits & Portals", "person": ""}, {"id": "EXP-295", "date": "2026-11-20", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-296", "date": "2026-11-20", "month": "2026-11", "amount": 7640.0, "description": "4471 repair urea", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-297", "date": "2026-11-20", "month": "2026-11", "amount": 2529.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-298", "date": "2026-11-20", "month": "2026-11", "amount": 3000.0, "description": "fasttag 9164", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-299", "date": "2026-11-21", "month": "2026-11", "amount": 16875.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-300", "date": "2026-11-21", "month": "2026-11", "amount": 1510.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-301", "date": "2026-11-21", "month": "2026-11", "amount": 1510.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-302", "date": "2026-11-21", "month": "2026-11", "amount": 2410.0, "description": "coal junction registration", "vehicle": "General / Unassigned", "category": "RTO, Permits & Portals", "person": ""}, {"id": "EXP-303", "date": "2026-11-21", "month": "2026-11", "amount": 650.0, "description": "tyre 9164", "vehicle": "Truck 9164", "category": "Tyre & Puncture", "person": ""}, {"id": "EXP-304", "date": "2026-11-22", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-305", "date": "2026-11-22", "month": "2026-11", "amount": 955.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-306", "date": "2026-11-22", "month": "2026-11", "amount": 29675.0, "description": "wahid yasin", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Wahid"}, {"id": "EXP-307", "date": "2026-11-22", "month": "2026-11", "amount": 7081.0, "description": "disel 6671", "vehicle": "Truck 6671", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-308", "date": "2026-11-22", "month": "2026-11", "amount": 1200.0, "description": "fasttag instal 6671", "vehicle": "Truck 6671", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-309", "date": "2026-11-22", "month": "2026-11", "amount": 1000.0, "description": "fasttag 6671", "vehicle": "Truck 6671", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-310", "date": "2026-11-23", "month": "2026-11", "amount": 9102.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-311", "date": "2026-11-23", "month": "2026-11", "amount": 1720.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-312", "date": "2026-11-23", "month": "2026-11", "amount": 600.0, "description": "greese 4471", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-313", "date": "2026-11-23", "month": "2026-11", "amount": 5100.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-314", "date": "2026-11-23", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-315", "date": "2026-11-24", "month": "2026-11", "amount": 1700.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-316", "date": "2026-11-24", "month": "2026-11", "amount": 2500.0, "description": "vijay sachin", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sachin"}, {"id": "EXP-317", "date": "2026-11-24", "month": "2026-11", "amount": 5000.0, "description": "lata advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lata"}, {"id": "EXP-318", "date": "2026-11-24", "month": "2026-11", "amount": 4096.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-319", "date": "2026-11-25", "month": "2026-11", "amount": 11249.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-320", "date": "2026-11-26", "month": "2026-11", "amount": 1700.0, "description": "urea 4471", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-321", "date": "2026-11-27", "month": "2026-11", "amount": 4979.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-322", "date": "2026-11-27", "month": "2026-11", "amount": 1900.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-323", "date": "2026-11-27", "month": "2026-11", "amount": 9200.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}, {"id": "EXP-324", "date": "2026-11-27", "month": "2026-11", "amount": 380.0, "description": "9164 stere ring", "vehicle": "Truck 9164", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-325", "date": "2026-11-27", "month": "2026-11", "amount": 2600.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-326", "date": "2026-11-28", "month": "2026-11", "amount": 15000.0, "description": "sanket dhotre", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Sanket"}, {"id": "EXP-327", "date": "2026-11-28", "month": "2026-11", "amount": 14317.0, "description": "disel 4471", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-328", "date": "2026-11-28", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-329", "date": "2026-11-28", "month": "2026-11", "amount": 2000.0, "description": "fasttag 6671", "vehicle": "Truck 6671", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-330", "date": "2026-11-29", "month": "2026-11", "amount": 1720.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-331", "date": "2026-11-29", "month": "2026-11", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-332", "date": "2026-11-30", "month": "2026-11", "amount": 100.0, "description": "4471 bolt", "vehicle": "Truck 4471", "category": "Maintenance & Repairs", "person": ""}, {"id": "EXP-333", "date": "2026-11-30", "month": "2026-11", "amount": 4000.0, "description": "9164 fasttag", "vehicle": "Truck 9164", "category": "FASTag / Toll", "person": ""}, {"id": "EXP-334", "date": "2026-11-30", "month": "2026-11", "amount": 1400.0, "description": "9164 urea", "vehicle": "Truck 9164", "category": "DEF / Urea", "person": ""}, {"id": "EXP-335", "date": "2026-12-01", "month": "2026-12", "amount": 2000.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-336", "date": "2026-12-01", "month": "2026-12", "amount": 12000.0, "description": "himanshu kulhade", "vehicle": "General / Unassigned", "category": "Other / Party Payments", "person": "Himanshu"}, {"id": "EXP-337", "date": "2026-12-01", "month": "2026-12", "amount": 2000.0, "description": "sachin advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Sachin"}, {"id": "EXP-338", "date": "2026-12-01", "month": "2026-12", "amount": 13295.0, "description": "4471 disel", "vehicle": "Truck 4471", "category": "Fuel (Diesel/Petrol)", "person": ""}, {"id": "EXP-339", "date": "2026-12-01", "month": "2026-12", "amount": 1500.0, "description": "4471 urea", "vehicle": "Truck 4471", "category": "DEF / Urea", "person": ""}, {"id": "EXP-340", "date": "2026-12-02", "month": "2026-12", "amount": 2000.0, "description": "lokesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Lokesh"}, {"id": "EXP-341", "date": "2026-12-02", "month": "2026-12", "amount": 4500.0, "description": "dinesh advance", "vehicle": "General / Unassigned", "category": "Driver / Staff Advance", "person": "Dinesh"}], "users": [{"name": "Manish", "pin": "1111"}, {"name": "Jiju", "pin": "2222"}], "auditLogs": [{"id": "LOG-INIT", "timestamp": "2026-12-05T11:27:00+05:30", "user": "System", "action": "IMPORT", "section": "Excel Ledger", "summary": "Initial Excel ledger loaded (39 Receipts + 341 Expenses)"}]};
 
-let appData = {
-  meta: { version: 1, updatedAt: new Date().toISOString() },
-  vehicles: ['Truck 4471', 'Truck 9164', 'Truck 6671', 'Truck 9961', 'Vitara 9220', 'General / Unassigned'],
-  received: [],
-  expenses: []
-};
+// ==================== INDEXEDDB + LOCALSTORAGE ENGINE (UNLIMITED STORAGE > 1MB/50MB+) ====================
+const DB_NAME = 'CompleteTruckManagementDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'vaultStore';
+const DATA_KEY = 'ledger_v1';
+const CFG_KEY = 'config_v1';
+const DEVICE_USER_KEY = 'ctmls_device_locked_user_v1';
+const FALLBACK_DATA_KEY = 'ctmls_ledger_v1';
+const FALLBACK_CFG_KEY = 'ctmls_config_v1';
+
+function openVaultDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGet(key) {
+  try {
+    const db = await openVaultDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {
+    const raw = localStorage.getItem(key === DATA_KEY ? FALLBACK_DATA_KEY : FALLBACK_CFG_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+}
+
+async function dbSet(key, val) {
+  try {
+    const db = await openVaultDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) {
+    console.warn('IndexedDB write warning:', e);
+  }
+  try {
+    localStorage.setItem(key === DATA_KEY ? FALLBACK_DATA_KEY : FALLBACK_CFG_KEY, JSON.stringify(val));
+  } catch (quotaErr) {}
+}
+
+// ==================== APPLICATION STATE ====================
+let appData = JSON.parse(JSON.stringify(INITIAL_EXCEL_DATA));
+let currentDeviceUser = localStorage.getItem(DEVICE_USER_KEY) || '';
 
 let vaultConfig = {
   masterPass: '',
-  owner: '',
-  repo: '',
+  owner: 'Mannyalab',
+  repo: 'Complete-Truck-Management-Load-System',
   branch: 'data',
   path: 'data.json',
-  token: '',
-  autoSync: true
+  token: ''
 };
 
 let entryMode = 'expense';
-let syncTimer = null;
+let syncInProgress = false;
+let syncQueued = false;
 
-// ==================== CRYPTO ENGINE (AES-256-GCM + PBKDF2) ====================
+// ==================== MULTI-USER PIN LOCK & AUDIT LOGGING ====================
+function ensureUsersAndLogsSchema() {
+  if (!Array.isArray(appData.users) || appData.users.length === 0) {
+    appData.users = [
+      { name: 'Manish', pin: '1111' },
+      { name: 'Jiju', pin: '2222' }
+    ];
+  }
+  if (!Array.isArray(appData.auditLogs)) {
+    appData.auditLogs = [];
+  }
+}
+
+function updateActiveUserUI() {
+  const label = currentDeviceUser || 'Select User';
+  document.getElementById('activeUserLabel').textContent = label;
+  document.getElementById('entryUserTag').textContent = label;
+  document.getElementById('editUserTag').textContent = label;
+}
+
+function openUserSwitcher(forceLock = false) {
+  ensureUsersAndLogsSchema();
+  const sel = document.getElementById('gateUserSelect');
+  sel.innerHTML = appData.users.map(u => `<option value="${u.name}" ${u.name === currentDeviceUser ? 'selected' : ''}>${u.name}</option>`).join('');
+  document.getElementById('gatePinInput').value = '';
+  document.getElementById('gateErrorMsg').classList.add('hidden');
+  const modal = document.getElementById('userGateModal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  setTimeout(() => document.getElementById('gatePinInput').focus(), 100);
+}
+
+function verifyAndLockUser() {
+  ensureUsersAndLogsSchema();
+  const chosenName = document.getElementById('gateUserSelect').value;
+  const enteredPin = document.getElementById('gatePinInput').value.trim();
+  const userObj = appData.users.find(u => u.name === chosenName);
+  const errEl = document.getElementById('gateErrorMsg');
+
+  if (!userObj) {
+    errEl.textContent = 'User not found.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  if (enteredPin !== String(userObj.pin)) {
+    errEl.textContent = 'Galat PIN! Sahi PIN daalein.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  currentDeviceUser = userObj.name;
+  localStorage.setItem(DEVICE_USER_KEY, currentDeviceUser);
+  updateActiveUserUI();
+  document.getElementById('userGateModal').classList.add('hidden');
+  document.getElementById('userGateModal').classList.remove('flex');
+}
+
+function formatISTDateTime(isoStr) {
+  try {
+    const d = new Date(isoStr);
+    return d.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    });
+  } catch (e) {
+    return isoStr;
+  }
+}
+
+function recordAuditLog(action, section, summary) {
+  ensureUsersAndLogsSchema();
+  const actor = currentDeviceUser || 'Unknown User';
+  appData.auditLogs.unshift({
+    id: 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+    timestamp: new Date().toISOString(),
+    user: actor,
+    action,
+    section,
+    summary
+  });
+}
+
+function renderUsersManagerInSettings() {
+  ensureUsersAndLogsSchema();
+  const container = document.getElementById('usersManageList');
+  container.innerHTML = appData.users.map((u, idx) => `
+    <div class="flex items-center justify-between gap-2 bg-slate-950/70 px-3 py-2 rounded-lg border border-slate-800 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-white">👤 ${u.name}</span>
+        ${u.name === currentDeviceUser ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">This Mobile</span>' : ''}
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-slate-400">PIN:</span>
+        <input type="text" inputmode="numeric" maxlength="8" value="${u.pin}" onchange="updateUserPin(${idx}, this.value)" class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-center text-sky-300 font-mono" />
+        ${appData.users.length > 1 ? `<button type="button" onclick="removeAuthorizedUser(${idx})" class="text-rose-400 hover:text-rose-300 px-1.5">✕</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+async function addAuthorizedUser() {
+  ensureUsersAndLogsSchema();
+  const name = document.getElementById('newUserName').value.trim();
+  const pin = document.getElementById('newUserPin').value.trim();
+  if (!name || !pin) {
+    alert('Naam aur PIN dono daalein.');
+    return;
+  }
+  if (appData.users.some(u => u.name.toLowerCase() === name.toLowerCase())) {
+    alert('Yeh user naam pehle se maujood hai.');
+    return;
+  }
+  appData.users.push({ name, pin });
+  document.getElementById('newUserName').value = '';
+  document.getElementById('newUserPin').value = '';
+  recordAuditLog('USER_ADD', 'Team Access', `Added authorized user "${name}" with PIN protection`);
+  renderUsersManagerInSettings();
+  await persistAndInstantSync();
+}
+
+async function updateUserPin(idx, newPin) {
+  const cleanPin = String(newPin || '').trim();
+  if (!cleanPin) return;
+  const uName = appData.users[idx].name;
+  appData.users[idx].pin = cleanPin;
+  recordAuditLog('EDIT', 'Team Access', `Updated access PIN for operator "${uName}"`);
+  await persistAndInstantSync();
+}
+
+async function removeAuthorizedUser(idx) {
+  const removed = appData.users[idx];
+  if (!confirm(`Remove access for ${removed.name}?`)) return;
+  appData.users.splice(idx, 1);
+  recordAuditLog('DELETE', 'Team Access', `Removed authorized user "${removed.name}"`);
+  renderUsersManagerInSettings();
+  await persistAndInstantSync();
+}
+
+// ==================== CRYPTO ENGINE (AES-256-GCM + PBKDF2, STREAM-SAFE FOR >1MB FILES) ====================
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-function bufToB64(buf) {
-  return btoa(String.fromCharCode(...new Uint8Array(buf)));
+function uint8ToBase64(bytes) {
+  const CHUNK = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const slice = bytes.subarray(i, Math.min(i + CHUNK, bytes.length));
+    binary += String.fromCharCode.apply(null, slice);
+  }
+  return btoa(binary);
 }
-function b64ToBuf(b64) {
-  const bin = atob(b64);
+
+function base64ToUint8(b64) {
+  const clean = b64.replace(/\s+/g, '');
+  const bin = atob(clean);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes.buffer;
+  return bytes;
 }
 
 async function deriveAesKey(password, saltBytes) {
@@ -360,28 +713,29 @@ async function encryptPayload(plainObj, password) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveAesKey(password, salt);
   const plaintext = enc.encode(JSON.stringify(plainObj));
-  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
   return {
     cipher: 'AES-256-GCM',
     kdf: 'PBKDF2-SHA256',
     iterations: 310000,
-    salt: bufToB64(salt),
-    iv: bufToB64(iv),
-    ciphertext: bufToB64(ciphertext),
-    updatedAt: new Date().toISOString()
+    salt: uint8ToBase64(salt),
+    iv: uint8ToBase64(iv),
+    ciphertext: uint8ToBase64(new Uint8Array(cipherBuf)),
+    updatedAt: plainObj?.meta?.updatedAt || new Date().toISOString()
   };
 }
 
 async function decryptPayload(envelope, password) {
   if (!password) throw new Error('Master password is required to decrypt.');
-  const salt = new Uint8Array(b64ToBuf(envelope.salt));
-  const iv = new Uint8Array(b64ToBuf(envelope.iv));
+  const salt = base64ToUint8(envelope.salt);
+  const iv = base64ToUint8(envelope.iv);
+  const cipherBytes = base64ToUint8(envelope.ciphertext);
   const key = await deriveAesKey(password, salt);
-  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, b64ToBuf(envelope.ciphertext));
-  return JSON.parse(dec.decode(decrypted));
+  const decryptedBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
+  return JSON.parse(dec.decode(decryptedBuf));
 }
 
-// ==================== GITHUB SYNC ENGINE (ISOLATED `data` BRANCH) ====================
+// ==================== GITHUB GIT DATA API (NO 1MB LIMIT — SUPPORTS 50MB+ FILES) ====================
 function setSyncStatus(state, text) {
   const dot = document.getElementById('syncDot');
   const label = document.getElementById('syncText');
@@ -402,18 +756,21 @@ function ghHeaders() {
   };
 }
 
-async function ensureBranchExists() {
+async function getOrCreateBranchRef() {
   const { owner, repo, branch } = vaultConfig;
   const refUrl = `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${branch}`;
-  const res = await fetch(refUrl, { headers: ghHeaders() });
-  if (res.ok) return true;
+  const res = await fetch(refUrl, { headers: ghHeaders(), cache: 'no-store' });
+  if (res.ok) {
+    const data = await res.json();
+    return data.object.sha;
+  }
 
-  // Fetch default branch SHA to create isolated `data` branch
-  const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers: ghHeaders() });
-  if (!repoRes.ok) throw new Error('Cannot access repository. Check Owner/Repo/Token.');
+  const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers: ghHeaders(), cache: 'no-store' });
+  if (!repoRes.ok) throw new Error('Cannot access repository. Verify Owner, Repo, and Token.');
   const repoJson = await repoRes.json();
   const baseBranch = repoJson.default_branch || 'main';
-  const baseRef = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${baseBranch}`, { headers: ghHeaders() });
+  const baseRef = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${baseBranch}`, { headers: ghHeaders(), cache: 'no-store' });
+  if (!baseRef.ok) throw new Error(`Base branch '${baseBranch}' not found.`);
   const baseJson = await baseRef.json();
 
   const createRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs`, {
@@ -422,92 +779,164 @@ async function ensureBranchExists() {
     body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseJson.object.sha })
   });
   if (!createRes.ok) throw new Error(`Failed to create '${branch}' branch.`);
-  return true;
+  const created = await createRes.json();
+  return created.object.sha;
 }
 
-async function pushToGitHub() {
+async function pushUnlimitedToGitHub() {
   if (!vaultConfig.token || !vaultConfig.owner || !vaultConfig.repo || !vaultConfig.masterPass) {
     setSyncStatus('local', 'Local Only (Configure Vault)');
     return;
   }
-  try {
-    setSyncStatus('syncing', 'Encrypting & Pushing...');
-    await ensureBranchExists();
-    const { owner, repo, branch, path, masterPass } = vaultConfig;
-    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-
-    // Get existing file SHA if present
-    let sha = undefined;
-    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
-    if (getRes.ok) {
-      const existing = await getRes.json();
-      sha = existing.sha;
-    }
-
-    const encryptedEnvelope = await encryptPayload(appData, masterPass);
-    const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(encryptedEnvelope, null, 2))));
-
-    const putRes = await fetch(apiUrl, {
-      method: 'PUT',
-      headers: ghHeaders(),
-      body: JSON.stringify({
-        message: `Encrypted fleet sync (${new Date().toISOString()})`,
-        content: contentB64,
-        branch,
-        ...(sha ? { sha } : {})
-      })
-    });
-
-    if (!putRes.ok) {
-      const err = await putRes.json();
-      throw new Error(err.message || 'GitHub push failed');
-    }
-    setSyncStatus('ok', `Synced (${branch})`);
-  } catch (e) {
-    console.error(e);
-    setSyncStatus('err', `Sync Error: ${e.message}`);
-  }
-}
-
-async function pullFromGitHub() {
-  if (!vaultConfig.token || !vaultConfig.owner || !vaultConfig.repo || !vaultConfig.masterPass) {
-    alert('Please configure your Master Password and GitHub details in Vault & GitHub settings first.');
+  if (syncInProgress) {
+    syncQueued = true;
     return;
   }
+  syncInProgress = true;
   try {
-    setSyncStatus('syncing', 'Pulling & Decrypting...');
+    setSyncStatus('syncing', 'Encrypting & Instant Syncing...');
     const { owner, repo, branch, path, masterPass } = vaultConfig;
-    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`;
-    const res = await fetch(apiUrl, { headers: ghHeaders() });
-    if (!res.ok) throw new Error('No encrypted data.json found on branch yet.');
-    const fileJson = await res.json();
-    const rawStr = decodeURIComponent(escape(atob(fileJson.content.replace(/\n/g, ''))));
-    const envelope = JSON.parse(rawStr);
-    const decrypted = await decryptPayload(envelope, masterPass);
-    appData = decrypted;
-    localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(appData));
-    refreshAllUI();
-    setSyncStatus('ok', `Synced (${branch})`);
+    const latestCommitSha = await getOrCreateBranchRef();
+
+    const commitRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/commits/${latestCommitSha}`, {
+      headers: ghHeaders(),
+      cache: 'no-store'
+    });
+    if (!commitRes.ok) throw new Error('Failed to fetch commit metadata.');
+    const commitJson = await commitRes.json();
+    const baseTreeSha = commitJson.tree.sha;
+
+    const encryptedEnvelope = await encryptPayload(appData, masterPass);
+    const jsonBytes = enc.encode(JSON.stringify(encryptedEnvelope));
+    const sizeKB = (jsonBytes.byteLength / 1024).toFixed(1);
+
+    const blobRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/blobs`, {
+      method: 'POST',
+      headers: ghHeaders(),
+      body: JSON.stringify({
+        content: uint8ToBase64(jsonBytes),
+        encoding: 'base64'
+      })
+    });
+    if (!blobRes.ok) throw new Error('Failed to upload encrypted Git blob.');
+    const blobJson = await blobRes.json();
+
+    const treeRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees`, {
+      method: 'POST',
+      headers: ghHeaders(),
+      body: JSON.stringify({
+        base_tree: baseTreeSha,
+        tree: [{
+          path: path,
+          mode: '100644',
+          type: 'blob',
+          sha: blobJson.sha
+        }]
+      })
+    });
+    if (!treeRes.ok) throw new Error('Failed to create Git tree.');
+    const treeJson = await treeRes.json();
+
+    const newCommitRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/commits`, {
+      method: 'POST',
+      headers: ghHeaders(),
+      body: JSON.stringify({
+        message: `Auto-sync by ${currentDeviceUser || 'Operator'} (${sizeKB} KB) @ ${new Date().toISOString()}`,
+        tree: treeJson.sha,
+        parents: [latestCommitSha]
+      })
+    });
+    if (!newCommitRes.ok) throw new Error('Failed to create Git commit.');
+    const newCommitJson = await newCommitRes.json();
+
+    const updateRefRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs/heads/${branch}`, {
+      method: 'PATCH',
+      headers: ghHeaders(),
+      body: JSON.stringify({ sha: newCommitJson.sha, force: false })
+    });
+    if (!updateRefRes.ok) throw new Error('Branch ref conflict; retrying...');
+
+    setSyncStatus('ok', `Auto-Synced (${sizeKB} KB)`);
   } catch (e) {
-    console.error(e);
-    setSyncStatus('err', `Pull Failed: ${e.message}`);
-    alert('Pull/Decrypt failed: ' + e.message);
+    console.error('Auto-sync error:', e);
+    setSyncStatus('err', `Sync Retry Needed: ${e.message}`);
+  } finally {
+    syncInProgress = false;
+    if (syncQueued) {
+      syncQueued = false;
+      pushUnlimitedToGitHub();
+    }
   }
 }
 
-function manualSync(dir) {
-  if (dir === 'push') pushToGitHub();
-  else pullFromGitHub();
+async function autoReconcileOnStartup() {
+  if (!vaultConfig.token || !vaultConfig.owner || !vaultConfig.repo || !vaultConfig.masterPass) return;
+  try {
+    setSyncStatus('syncing', 'Syncing Cloud Vault...');
+    const { owner, repo, branch, path, masterPass } = vaultConfig;
+    const refRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${branch}`, {
+      headers: ghHeaders(),
+      cache: 'no-store'
+    });
+    if (!refRes.ok) {
+      await pushUnlimitedToGitHub();
+      return;
+    }
+    const refJson = await refRes.json();
+    const commitRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/commits/${refJson.object.sha}`, {
+      headers: ghHeaders(),
+      cache: 'no-store'
+    });
+    const commitJson = await commitRes.json();
+    const treeRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${commitJson.tree.sha}`, {
+      headers: ghHeaders(),
+      cache: 'no-store'
+    });
+    const treeJson = await treeRes.json();
+    const fileEntry = (treeJson.tree || []).find(item => item.path === path);
+
+    if (!fileEntry) {
+      await pushUnlimitedToGitHub();
+      return;
+    }
+
+    const blobRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/blobs/${fileEntry.sha}`, {
+      headers: ghHeaders(),
+      cache: 'no-store'
+    });
+    if (!blobRes.ok) throw new Error('Unable to read remote encrypted blob.');
+    const blobJson = await blobRes.json();
+    const rawJsonStr = dec.decode(base64ToUint8(blobJson.content));
+    const remoteEnvelope = JSON.parse(rawJsonStr);
+    const remoteData = await decryptPayload(remoteEnvelope, masterPass);
+
+    const localTime = new Date(appData?.meta?.updatedAt || 0).getTime();
+    const remoteTime = new Date(remoteData?.meta?.updatedAt || 0).getTime();
+
+    if (remoteTime > localTime && (remoteData.expenses?.length || remoteData.received?.length)) {
+      appData = remoteData;
+      if (Array.isArray(appData.vehicles) && typeof appData.vehicles[0] === 'object') {
+        appData.vehicles = appData.vehicles.map(v => v.name || v.id);
+      }
+      ensureUsersAndLogsSchema();
+      await dbSet(DATA_KEY, appData);
+      refreshAllUI();
+      setSyncStatus('ok', `Cloud Synced (${(rawJsonStr.length / 1024).toFixed(1)} KB)`);
+    } else {
+      await pushUnlimitedToGitHub();
+    }
+  } catch (e) {
+    console.warn('Startup auto-sync check:', e);
+    setSyncStatus('err', `Vault Check: ${e.message}`);
+  }
 }
 
-function persistAndSync() {
+async function persistAndInstantSync() {
   appData.meta.updatedAt = new Date().toISOString();
-  localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(appData));
+  await dbSet(DATA_KEY, appData);
   refreshAllUI();
-  if (vaultConfig.autoSync && vaultConfig.token && vaultConfig.masterPass) {
-    setSyncStatus('syncing', 'Queuing Sync...');
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(pushToGitHub, 1500);
+  if (vaultConfig.token && vaultConfig.masterPass) {
+    pushUnlimitedToGitHub();
   }
 }
 
@@ -517,7 +946,7 @@ function fmtINR(num) {
 }
 
 function switchTab(tab) {
-  ['dashboard', 'expenses', 'received', 'vehicles', 'backup'].forEach(t => {
+  ['dashboard', 'expenses', 'received', 'vehicles', 'logs', 'backup'].forEach(t => {
     document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
     const btn = document.getElementById('tab-' + t);
     btn.className = 'tab-btn px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap ' +
@@ -540,41 +969,155 @@ function setEntryMode(mode) {
 
 function handleQuickSubmit(e) {
   e.preventDefault();
+  if (!currentDeviceUser) {
+    openUserSwitcher(true);
+    return;
+  }
   const date = document.getElementById('qDate').value;
   const amount = parseFloat(document.getElementById('qAmount').value);
   const note = document.getElementById('qNote').value.trim();
   if (!date || isNaN(amount) || amount <= 0) return;
 
   if (entryMode === 'expense') {
+    const vehicle = document.getElementById('qVehicle').value;
+    const category = document.getElementById('qCategory').value;
+    const person = document.getElementById('qPerson').value.trim();
     appData.expenses.unshift({
       id: 'EXP-' + Date.now(),
       date,
       month: date.slice(0, 7),
       amount,
-      vehicle: document.getElementById('qVehicle').value,
-      category: document.getElementById('qCategory').value,
-      person: document.getElementById('qPerson').value.trim(),
-      description: note
+      vehicle,
+      category,
+      person,
+      description: note,
+      createdBy: currentDeviceUser
     });
+    recordAuditLog(
+      'ADD',
+      'Expenses Ledger',
+      `Added Expense ${fmtINR(amount)} on ${date} | Vehicle: ${vehicle} | Category: ${category}${person ? ' | Person: ' + person : ''} | Note: "${note}"`
+    );
   } else {
     appData.received.unshift({
       id: 'REC-' + Date.now(),
       date,
       month: date.slice(0, 7),
       amount,
-      party_or_note: note
+      party_or_note: note,
+      createdBy: currentDeviceUser
     });
+    recordAuditLog(
+      'ADD',
+      'Receipts / Income',
+      `Added Receipt ${fmtINR(amount)} on ${date} | Party/Note: "${note}"`
+    );
   }
   document.getElementById('qAmount').value = '';
   document.getElementById('qNote').value = '';
-  persistAndSync();
+  persistAndInstantSync();
+}
+
+function openEditModal(type, id) {
+  if (!currentDeviceUser) { openUserSwitcher(true); return; }
+  const vehs = [...new Set([...appData.vehicles, ...appData.expenses.map(x => x.vehicle)])];
+  document.getElementById('editVehicle').innerHTML = vehs.map(v => `<option value="${v}">${v}</option>`).join('');
+  document.getElementById('editType').value = type;
+  document.getElementById('editId').value = id;
+  document.getElementById('editUserTag').textContent = currentDeviceUser;
+
+  if (type === 'expense') {
+    const item = appData.expenses.find(x => x.id === id);
+    if (!item) return;
+    document.getElementById('editExpenseOnlyFields').classList.remove('hidden');
+    document.getElementById('editDate').value = item.date;
+    document.getElementById('editAmount').value = item.amount;
+    document.getElementById('editVehicle').value = item.vehicle;
+    document.getElementById('editCategory').value = item.category;
+    document.getElementById('editPerson').value = item.person || '';
+    document.getElementById('editNote').value = item.description || '';
+  } else {
+    const item = appData.received.find(x => x.id === id);
+    if (!item) return;
+    document.getElementById('editExpenseOnlyFields').classList.add('hidden');
+    document.getElementById('editDate').value = item.date;
+    document.getElementById('editAmount').value = item.amount;
+    document.getElementById('editNote').value = item.party_or_note || '';
+  }
+
+  document.getElementById('editModal').classList.remove('hidden');
+  document.getElementById('editModal').classList.add('flex');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.add('hidden');
+  document.getElementById('editModal').classList.remove('flex');
+}
+
+function saveEditedEntry() {
+  const type = document.getElementById('editType').value;
+  const id = document.getElementById('editId').value;
+  const newDate = document.getElementById('editDate').value;
+  const newAmt = parseFloat(document.getElementById('editAmount').value);
+  const newNote = document.getElementById('editNote').value.trim();
+  if (!newDate || isNaN(newAmt) || newAmt <= 0) return;
+
+  if (type === 'expense') {
+    const item = appData.expenses.find(x => x.id === id);
+    if (!item) return;
+    const oldSummary = `${fmtINR(item.amount)} (${item.date}, ${item.vehicle}, "${item.description}")`;
+    item.date = newDate;
+    item.month = newDate.slice(0, 7);
+    item.amount = newAmt;
+    item.vehicle = document.getElementById('editVehicle').value;
+    item.category = document.getElementById('editCategory').value;
+    item.person = document.getElementById('editPerson').value.trim();
+    item.description = newNote;
+    item.updatedBy = currentDeviceUser;
+    const newSummary = `${fmtINR(item.amount)} (${item.date}, ${item.vehicle}, "${item.description}")`;
+    recordAuditLog('EDIT', 'Expenses Ledger', `Edited Expense: [${oldSummary}] ➔ [${newSummary}]`);
+  } else {
+    const item = appData.received.find(x => x.id === id);
+    if (!item) return;
+    const oldSummary = `${fmtINR(item.amount)} (${item.date}, "${item.party_or_note}")`;
+    item.date = newDate;
+    item.month = newDate.slice(0, 7);
+    item.amount = newAmt;
+    item.party_or_note = newNote;
+    item.updatedBy = currentDeviceUser;
+    const newSummary = `${fmtINR(item.amount)} (${item.date}, "${item.party_or_note}")`;
+    recordAuditLog('EDIT', 'Receipts / Income', `Edited Receipt: [${oldSummary}] ➔ [${newSummary}]`);
+  }
+
+  closeEditModal();
+  persistAndInstantSync();
 }
 
 function deleteEntry(type, id) {
+  if (!currentDeviceUser) { openUserSwitcher(true); return; }
   if (!confirm('Delete this entry?')) return;
-  if (type === 'expense') appData.expenses = appData.expenses.filter(x => x.id !== id);
-  else appData.received = appData.received.filter(x => x.id !== id);
-  persistAndSync();
+  if (type === 'expense') {
+    const target = appData.expenses.find(x => x.id === id);
+    appData.expenses = appData.expenses.filter(x => x.id !== id);
+    if (target) {
+      recordAuditLog(
+        'DELETE',
+        'Expenses Ledger',
+        `Deleted Expense ${fmtINR(target.amount)} (${target.date} | ${target.vehicle} | ${target.category} | "${target.description}")`
+      );
+    }
+  } else {
+    const target = appData.received.find(x => x.id === id);
+    appData.received = appData.received.filter(x => x.id !== id);
+    if (target) {
+      recordAuditLog(
+        'DELETE',
+        'Receipts / Income',
+        `Deleted Receipt ${fmtINR(target.amount)} (${target.date} | "${target.party_or_note}")`
+      );
+    }
+  }
+  persistAndInstantSync();
 }
 
 function renderDashboard() {
@@ -595,7 +1138,6 @@ function renderDashboard() {
   document.getElementById('kpiRunning').textContent = fmtINR(running);
   document.getElementById('kpiRunningPct').textContent = totSp ? `${((running / totSp) * 100).toFixed(1)}% of total spend` : '0%';
 
-  // Monthly Table
   const months = {};
   appData.received.forEach(r => { const m = r.date.slice(0,7); months[m] = months[m] || {r:0,s:0}; months[m].r += Number(r.amount); });
   appData.expenses.forEach(e => { const m = e.date.slice(0,7); months[m] = months[m] || {r:0,s:0}; months[m].s += Number(e.amount); });
@@ -650,7 +1192,7 @@ function renderTables() {
     if (fv && x.vehicle !== fv) return false;
     if (fc && x.category !== fc) return false;
     if (fm && !x.date.startsWith(fm)) return false;
-    if (q && !(`${x.description} ${x.person} ${x.vehicle} ${x.amount}`.toLowerCase().includes(q))) return false;
+    if (q && !(`${x.description} ${x.person} ${x.vehicle} ${x.createdBy || ''} ${x.amount}`.toLowerCase().includes(q))) return false;
     return true;
   }).sort((a, b) => b.date.localeCompare(a.date));
 
@@ -664,8 +1206,12 @@ function renderTables() {
       <td class="px-4 py-2.5 whitespace-nowrap text-xs text-slate-300">${x.category}</td>
       <td class="px-4 py-2.5 whitespace-nowrap text-xs text-amber-300">${x.person || '—'}</td>
       <td class="px-4 py-2.5 text-slate-200">${x.description}</td>
+      <td class="px-4 py-2.5 whitespace-nowrap text-xs text-indigo-300">${x.createdBy || 'Excel Seed'}</td>
       <td class="px-4 py-2.5 text-right font-semibold text-rose-400 whitespace-nowrap">${fmtINR(x.amount)}</td>
-      <td class="px-4 py-2.5 text-center"><button onclick="deleteEntry('expense','${x.id}')" class="text-xs text-slate-500 hover:text-rose-400">✕</button></td>
+      <td class="px-4 py-2.5 text-center whitespace-nowrap space-x-2">
+        <button onclick="openEditModal('expense','${x.id}')" class="text-xs text-sky-400 hover:text-sky-300" title="Edit">✎</button>
+        <button onclick="deleteEntry('expense','${x.id}')" class="text-xs text-slate-500 hover:text-rose-400" title="Delete">✕</button>
+      </td>
     </tr>
   `).join('');
 
@@ -674,10 +1220,52 @@ function renderTables() {
     <tr class="hover:bg-slate-800/40">
       <td class="px-4 py-2.5 whitespace-nowrap text-slate-300">${r.date}</td>
       <td class="px-4 py-2.5 text-slate-200">${r.party_or_note || 'Client Receipt'}</td>
+      <td class="px-4 py-2.5 whitespace-nowrap text-xs text-indigo-300">${r.createdBy || 'Excel Seed'}</td>
       <td class="px-4 py-2.5 text-right font-semibold text-emerald-400 whitespace-nowrap">${fmtINR(r.amount)}</td>
-      <td class="px-4 py-2.5 text-center"><button onclick="deleteEntry('received','${r.id}')" class="text-xs text-slate-500 hover:text-rose-400">✕</button></td>
+      <td class="px-4 py-2.5 text-center whitespace-nowrap space-x-2">
+        <button onclick="openEditModal('received','${r.id}')" class="text-xs text-sky-400 hover:text-sky-300" title="Edit">✎</button>
+        <button onclick="deleteEntry('received','${r.id}')" class="text-xs text-slate-500 hover:text-rose-400" title="Delete">✕</button>
+      </td>
     </tr>
   `).join('');
+}
+
+function renderLogsTable() {
+  ensureUsersAndLogsSchema();
+  document.getElementById('logCountBadge').textContent = appData.auditLogs.length;
+
+  const userFilter = document.getElementById('filterLogUser').value;
+  const actionFilter = document.getElementById('filterLogAction').value;
+  const searchFilter = document.getElementById('filterLogSearch').value.toLowerCase();
+
+  const logUsers = [...new Set(appData.auditLogs.map(l => l.user).filter(Boolean))];
+  const userSelect = document.getElementById('filterLogUser');
+  const prevVal = userSelect.value;
+  userSelect.innerHTML = '<option value="">All Users</option>' + logUsers.map(u => `<option value="${u}" ${u===prevVal?'selected':''}>${u}</option>`).join('');
+
+  const filteredLogs = appData.auditLogs.filter(l => {
+    if (userFilter && l.user !== userFilter) return false;
+    if (actionFilter && l.action !== actionFilter) return false;
+    if (searchFilter && !(`${l.user} ${l.section} ${l.summary} ${l.action}`.toLowerCase().includes(searchFilter))) return false;
+    return true;
+  });
+
+  document.getElementById('auditLogsTableBody').innerHTML = filteredLogs.map(l => {
+    const badgeColor =
+      l.action === 'ADD' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+      l.action === 'EDIT' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+      l.action === 'DELETE' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
+      'bg-sky-500/20 text-sky-300 border-sky-500/40';
+    return `
+      <tr class="hover:bg-slate-800/40">
+        <td class="px-4 py-2.5 whitespace-nowrap text-xs font-mono text-slate-300">${formatISTDateTime(l.timestamp)}</td>
+        <td class="px-4 py-2.5 whitespace-nowrap text-xs font-bold text-indigo-300">👤 ${l.user}</td>
+        <td class="px-4 py-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[11px] font-semibold ${badgeColor}">${l.action}</span></td>
+        <td class="px-4 py-2.5 whitespace-nowrap text-xs text-slate-400">${l.section}</td>
+        <td class="px-4 py-2.5 text-xs text-slate-200">${l.summary}</td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function populateSelects() {
@@ -710,35 +1298,43 @@ function renderDriverStatement() {
 }
 
 function addVehicle() {
+  if (!currentDeviceUser) { openUserSwitcher(true); return; }
   const val = document.getElementById('newVehicleName').value.trim();
   if (!val) return;
-  if (!appData.vehicles.includes(val)) appData.vehicles.push(val);
+  if (!appData.vehicles.includes(val)) {
+    appData.vehicles.push(val);
+    recordAuditLog('ADD', 'Fleet Vehicles', `Added new vehicle "${val}"`);
+  }
   document.getElementById('newVehicleName').value = '';
-  persistAndSync();
+  persistAndInstantSync();
 }
 
 function refreshAllUI() {
+  ensureUsersAndLogsSchema();
+  updateActiveUserUI();
   populateSelects();
   renderDashboard();
   renderTables();
+  renderLogsTable();
 }
 
 // ==================== BACKUP, RESTORE & EXCEL IMPORT ====================
 async function downloadEncryptedBackup() {
-  if (!vaultConfig.masterPass) { alert('Set a Master Password in Vault & GitHub first.'); openSettingsModal(); return; }
+  if (!vaultConfig.masterPass) { alert('Set a Master Password in Vault & Users first.'); openSettingsModal(); return; }
   const env = await encryptPayload(appData, vaultConfig.masterPass);
-  triggerDownload(JSON.stringify(env, null, 2), `fleetvault-backup-${new Date().toISOString().slice(0,10)}.enc.json`, 'application/json');
+  triggerDownload(JSON.stringify(env, null, 2), `Complete-Truck-Management-Backup-${new Date().toISOString().slice(0,10)}.enc.json`, 'application/json');
 }
 
 function downloadPlainJson() {
-  triggerDownload(JSON.stringify(appData, null, 2), `fleetvault-plain-${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+  triggerDownload(JSON.stringify(appData, null, 2), `Complete-Truck-Management-Plain-${new Date().toISOString().slice(0,10)}.json`, 'application/json');
 }
 
 function exportToExcel() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.expenses), 'Expenses');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.received), 'Received');
-  XLSX.writeFile(wb, `FleetVault-Ledger-${new Date().toISOString().slice(0,10)}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.auditLogs || []), 'Activity_Logs');
+  XLSX.writeFile(wb, `Complete-Truck-Management-Ledger-${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
 function triggerDownload(content, filename, mime) {
@@ -751,7 +1347,7 @@ function triggerDownload(content, filename, mime) {
 async function handleFileRestore(e) {
   const file = e.target.files[0];
   if (!file) return;
-  if (file.name.endsWith('.json')) {
+  try {
     const parsed = JSON.parse(await file.text());
     if (parsed.cipher === 'AES-256-GCM') {
       const pass = vaultConfig.masterPass || prompt('Enter Master Password to decrypt backup:');
@@ -764,28 +1360,43 @@ async function handleFileRestore(e) {
     if (Array.isArray(appData.vehicles) && typeof appData.vehicles[0] === 'object') {
       appData.vehicles = appData.vehicles.map(v => v.name || v.id);
     }
-    persistAndSync();
+    ensureUsersAndLogsSchema();
+    recordAuditLog('IMPORT', 'Backup & Restore', `Restored backup file "${file.name}" (${appData.received.length} receipts, ${appData.expenses.length} expenses)`);
+    await persistAndInstantSync();
     alert(`Restored ${appData.received.length} receipts and ${appData.expenses.length} expenses!`);
-  } else {
-    alert('For your initial Excel sheet, import the cleaned clean_truck_data.json file generated alongside this app.');
+  } catch (err) {
+    alert('Restore failed: ' + err.message);
   }
 }
 
-function clearAllLocalData() {
-  if (!confirm('Clear all local browser records? Make sure you have synced or downloaded a backup first.')) return;
-  localStorage.removeItem(STORAGE_DATA_KEY);
+async function reloadBuiltInSeedData() {
+  if (!confirm('Reload the 39 receipts and 341 expenses from the pre-loaded Excel ledger?')) return;
+  appData = JSON.parse(JSON.stringify(INITIAL_EXCEL_DATA));
+  recordAuditLog('IMPORT', 'Backup & Restore', 'Reloaded built-in Excel seed ledger');
+  await persistAndInstantSync();
+  alert('Pre-loaded Excel ledger restored and synced!');
+}
+
+async function clearAllLocalData() {
+  if (!confirm('Reset local cache?')) return;
+  try {
+    const db = await openVaultDB();
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).delete(DATA_KEY);
+  } catch (e) {}
+  localStorage.removeItem(FALLBACK_DATA_KEY);
   location.reload();
 }
 
 // ==================== SETTINGS MODAL ====================
 function openSettingsModal() {
+  renderUsersManagerInSettings();
   document.getElementById('cfgMasterPass').value = vaultConfig.masterPass || '';
-  document.getElementById('cfgOwner').value = vaultConfig.owner || '';
-  document.getElementById('cfgRepo').value = vaultConfig.repo || '';
+  document.getElementById('cfgOwner').value = vaultConfig.owner || 'Mannyalab';
+  document.getElementById('cfgRepo').value = vaultConfig.repo || 'Complete-Truck-Management-Load-System';
   document.getElementById('cfgBranch').value = vaultConfig.branch || 'data';
   document.getElementById('cfgPath').value = vaultConfig.path || 'data.json';
   document.getElementById('cfgToken').value = vaultConfig.token || '';
-  document.getElementById('cfgAutoSync').checked = vaultConfig.autoSync !== false;
   document.getElementById('settingsModal').classList.remove('hidden');
   document.getElementById('settingsModal').classList.add('flex');
 }
@@ -795,37 +1406,47 @@ function closeSettingsModal() {
   document.getElementById('settingsModal').classList.remove('flex');
 }
 
-function saveVaultConfig() {
+async function saveVaultConfig() {
   vaultConfig = {
     masterPass: document.getElementById('cfgMasterPass').value,
-    owner: document.getElementById('cfgOwner').value.trim(),
-    repo: document.getElementById('cfgRepo').value.trim(),
+    owner: document.getElementById('cfgOwner').value.trim() || 'Mannyalab',
+    repo: document.getElementById('cfgRepo').value.trim() || 'Complete-Truck-Management-Load-System',
     branch: document.getElementById('cfgBranch').value.trim() || 'data',
     path: document.getElementById('cfgPath').value.trim() || 'data.json',
-    token: document.getElementById('cfgToken').value.trim(),
-    autoSync: document.getElementById('cfgAutoSync').checked
+    token: document.getElementById('cfgToken').value.trim()
   };
-  localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(vaultConfig));
+  await dbSet(CFG_KEY, vaultConfig);
   closeSettingsModal();
-  pushToGitHub();
+  await pushUnlimitedToGitHub();
 }
 
 // ==================== BOOTSTRAP ====================
-(function init() {
+(async function init() {
   document.getElementById('qDate').value = new Date().toISOString().slice(0, 10);
-  const savedCfg = localStorage.getItem(STORAGE_CFG_KEY);
-  if (savedCfg) vaultConfig = { ...vaultConfig, ...JSON.parse(savedCfg) };
+  const savedCfg = await dbGet(CFG_KEY);
+  if (savedCfg) vaultConfig = { ...vaultConfig, ...savedCfg };
 
-  const savedData = localStorage.getItem(STORAGE_DATA_KEY);
-  if (savedData) {
-    appData = JSON.parse(savedData);
+  const savedData = await dbGet(DATA_KEY);
+  if (savedData && (savedData.expenses?.length || savedData.received?.length)) {
+    appData = savedData;
     if (Array.isArray(appData.vehicles) && typeof appData.vehicles[0] === 'object') {
       appData.vehicles = appData.vehicles.map(v => v.name || v.id);
     }
+    ensureUsersAndLogsSchema();
+  } else {
+    ensureUsersAndLogsSchema();
+    await dbSet(DATA_KEY, appData);
   }
   refreshAllUI();
+
+  // Require one-time PIN selection on a device if no user is locked yet
+  if (!currentDeviceUser || !appData.users.some(u => u.name === currentDeviceUser)) {
+    openUserSwitcher(true);
+  }
+
   if (vaultConfig.token && vaultConfig.masterPass) {
-    setSyncStatus('ok', `Ready (${vaultConfig.branch})`);
+    setSyncStatus('ok', `Auto-Sync Active (${vaultConfig.branch})`);
+    autoReconcileOnStartup();
   }
 })();
 </script>
