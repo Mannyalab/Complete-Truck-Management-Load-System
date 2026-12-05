@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FleetVault Pro — Encrypted Truck & Ledger Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; }
+    .glass { background: rgba(30, 41, 59, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.15); }
+    .input-dark { background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 0.5rem; padding: 0.55rem 0.75rem; width: 100%; }
+    .input-dark:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR -->
+  <header class="glass sticky top-0 z-40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-bold text-lg">🚛</div>
+      <div>
+        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">FleetVault <span class="text-sky-400">Pro</span></h1>
+        <p class="text-[11px] text-slate-400">AES-256-GCM Encrypted • Isolated <code class="text-sky-300">data</code> Branch Sync</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <span id="syncBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 flex items-center gap-1.5">
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="syncText">Local Mode</span>
+      </span>
+      <button onclick="manualSync('pull')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">⬇ Pull</button>
+      <button onclick="manualSync('push')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition">⬆ Sync Now</button>
+      <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 transition">🔐 Vault & GitHub</button>
+    </div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <nav class="bg-slate-900/90 border-b border-slate-800 px-4 flex gap-1 overflow-x-auto">
+    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-sky-400 text-sky-400 whitespace-nowrap">📊 Dashboard & Analytics</button>
+    <button onclick="switchTab('expenses')" id="tab-expenses" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">💸 Expenses Ledger</button>
+    <button onclick="switchTab('received')" id="tab-received" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">💰 Receipts / Income</button>
+    <button onclick="switchTab('vehicles')" id="tab-vehicles" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">🚚 Fleet & Drivers</button>
+    <button onclick="switchTab('backup')" id="tab-backup" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">💾 Backup & Excel Import</button>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+
+    <!-- QUICK ENTRY BAR -->
+    <section class="glass rounded-xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-sky-400">+ Quick Transaction Entry</h2>
+        <div class="flex gap-2">
+          <button type="button" id="modeSpentBtn" onclick="setEntryMode('expense')" class="px-3 py-1 rounded-md text-xs font-semibold bg-rose-600 text-white">Spent (Expense)</button>
+          <button type="button" id="modeRecBtn" onclick="setEntryMode('received')" class="px-3 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300">Received (Income)</button>
+        </div>
+      </div>
+      <form id="quickForm" onsubmit="handleQuickSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <input type="date" id="qDate" required class="input-dark text-sm" />
+        <input type="number" step="0.01" id="qAmount" placeholder="Amount (₹)" required class="input-dark text-sm font-semibold" />
+        <select id="qVehicle" class="input-dark text-sm">
+          <option value="Truck 4471">Truck 4471</option>
+          <option value="Truck 9164">Truck 9164</option>
+          <option value="Truck 6671">Truck 6671</option>
+          <option value="Truck 9961">Truck 9961</option>
+          <option value="Vitara 9220">Vitara 9220</option>
+          <option value="General / Unassigned">General / Unassigned</option>
+        </select>
+        <select id="qCategory" class="input-dark text-sm">
+          <option value="Fuel (Diesel/Petrol)">Fuel (Diesel/Petrol)</option>
+          <option value="Driver / Staff Advance">Driver / Staff Advance</option>
+          <option value="FASTag / Toll">FASTag / Toll</option>
+          <option value="DEF / Urea">DEF / Urea</option>
+          <option value="Maintenance & Repairs">Maintenance & Repairs</option>
+          <option value="Tyre & Puncture">Tyre & Puncture</option>
+          <option value="Staff Salary">Staff Salary</option>
+          <option value="Trip, Loading & Freight">Trip, Loading & Freight</option>
+          <option value="RTO, Permits & Portals">RTO, Permits & Portals</option>
+          <option value="Office, Travel & Misc">Office, Travel & Misc</option>
+          <option value="Other / Party Payments">Other / Party Payments</option>
+        </select>
+        <input type="text" id="qPerson" placeholder="Driver / Party (e.g. Sachin)" class="input-dark text-sm" />
+        <div class="flex gap-2">
+          <input type="text" id="qNote" placeholder="Details / Note" required class="input-dark text-sm" />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm whitespace-nowrap">Add</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 1: DASHBOARD -->
+    <div id="view-dashboard" class="space-y-6">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass rounded-xl p-4 border-l-4 border-emerald-400">
+          <p class="text-xs text-slate-400 uppercase">Total Received</p>
+          <p id="kpiReceived" class="text-2xl font-bold text-emerald-400 mt-1">₹0</p>
+          <p id="kpiReceivedCount" class="text-xs text-slate-400 mt-1">0 receipts</p>
+        </div>
+        <div class="glass rounded-xl p-4 border-l-4 border-rose-400">
+          <p class="text-xs text-slate-400 uppercase">Total Spent</p>
+          <p id="kpiSpent" class="text-2xl font-bold text-rose-400 mt-1">₹0</p>
+          <p id="kpiSpentCount" class="text-xs text-slate-400 mt-1">0 expenses</p>
+        </div>
+        <div class="glass rounded-xl p-4 border-l-4 border-sky-400">
+          <p class="text-xs text-slate-400 uppercase">Net Balance</p>
+          <p id="kpiNet" class="text-2xl font-bold text-sky-400 mt-1">₹0</p>
+          <p class="text-xs text-slate-400 mt-1">Received minus Spent</p>
+        </div>
+        <div class="glass rounded-xl p-4 border-l-4 border-amber-400">
+          <p class="text-xs text-slate-400 uppercase">Fuel + FASTag + DEF</p>
+          <p id="kpiRunning" class="text-2xl font-bold text-amber-400 mt-1">₹0</p>
+          <p id="kpiRunningPct" class="text-xs text-slate-400 mt-1">0% of total spend</p>
+        </div>
+      </div>
+
+      <!-- Breakdown Grids -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-3">Monthly Cashflow</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 border-b border-slate-700">
+                <tr><th class="py-2">Month</th><th class="py-2 text-right">Received</th><th class="py-2 text-right">Spent</th><th class="py-2 text-right">Net</th></tr>
+              </thead>
+              <tbody id="monthlyTableBody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-3">Spend by Vehicle</h3>
+          <div id="vehicleBars" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-3">Spend by Category</h3>
+          <div id="categoryBars" class="space-y-2.5"></div>
+        </div>
+        <div class="glass rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-3">Driver & Staff Ledger (Top 12)</h3>
+          <div id="driverBars" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: EXPENSES LEDGER -->
+    <div id="view-expenses" class="hidden space-y-4">
+      <div class="glass rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-2 flex-1">
+          <input type="text" id="filterSearch" oninput="renderTables()" placeholder="Search note, driver, amount..." class="input-dark text-sm max-w-xs" />
+          <select id="filterVehicle" onchange="renderTables()" class="input-dark text-sm max-w-[180px]">
+            <option value="">All Vehicles</option>
+          </select>
+          <select id="filterCategory" onchange="renderTables()" class="input-dark text-sm max-w-[200px]">
+            <option value="">All Categories</option>
+          </select>
+          <input type="month" id="filterMonth" onchange="renderTables()" class="input-dark text-sm max-w-[160px]" />
+        </div>
+        <div class="text-sm font-semibold text-rose-400" id="filteredTotalLabel">Showing: ₹0</div>
+      </div>
+
+      <div class="glass rounded-xl overflow-hidden">
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900/90 text-xs uppercase text-slate-400 sticky top-0">
+              <tr>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Vehicle</th>
+                <th class="px-4 py-3">Category</th>
+                <th class="px-4 py-3">Driver/Person</th>
+                <th class="px-4 py-3">Description</th>
+                <th class="px-4 py-3 text-right">Amount (₹)</th>
+                <th class="px-4 py-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="expenseTableBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: RECEIPTS -->
+    <div id="view-received" class="hidden space-y-4">
+      <div class="glass rounded-xl overflow-hidden">
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900/90 text-xs uppercase text-slate-400 sticky top-0">
+              <tr>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Party / Source Note</th>
+                <th class="px-4 py-3 text-right">Amount Received (₹)</th>
+                <th class="px-4 py-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="receivedTableBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: VEHICLES & DRIVERS -->
+    <div id="view-vehicles" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="glass rounded-xl p-5 space-y-4">
+        <h3 class="font-semibold text-white">Manage Fleet Vehicles</h3>
+        <div class="flex gap-2">
+          <input type="text" id="newVehicleName" placeholder="e.g. Truck 8821" class="input-dark text-sm" />
+          <button onclick="addVehicle()" class="px-4 py-2 rounded-lg bg-sky-500 text-slate-950 font-semibold text-sm">Add</button>
+        </div>
+        <ul id="vehicleManageList" class="divide-y divide-slate-800 text-sm"></ul>
+      </div>
+
+      <div class="glass rounded-xl p-5 space-y-4">
+        <h3 class="font-semibold text-white">Driver Advance & Payment Statement</h3>
+        <select id="driverStatementSelect" onchange="renderDriverStatement()" class="input-dark text-sm"></select>
+        <div id="driverStatementSummary" class="p-3 rounded-lg bg-slate-900/80 border border-slate-800 text-sm"></div>
+        <div class="max-h-80 overflow-y-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr><th class="py-2">Date</th><th class="py-2">Note</th><th class="py-2 text-right">Amount</th></tr>
+            </thead>
+            <tbody id="driverStatementBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: BACKUP & EXCEL IMPORT -->
+    <div id="view-backup" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="glass rounded-xl p-5 space-y-4">
+        <h3 class="font-semibold text-white">Export & Backup</h3>
+        <p class="text-xs text-slate-400">Download an AES-256-GCM encrypted snapshot or export a clean multi-sheet Excel workbook.</p>
+        <div class="flex flex-wrap gap-3">
+          <button onclick="downloadEncryptedBackup()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">🔒 Download Encrypted Backup (.enc.json)</button>
+          <button onclick="exportToExcel()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold">📗 Export Clean Excel (.xlsx)</button>
+          <button onclick="downloadPlainJson()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm">📄 Export Plain JSON</button>
+        </div>
+      </div>
+
+      <div class="glass rounded-xl p-5 space-y-4">
+        <h3 class="font-semibold text-white">Restore or Import</h3>
+        <p class="text-xs text-slate-400">Import <code>clean_truck_data.json</code>, an encrypted <code>.enc.json</code> backup, or your raw Excel sheet.</p>
+        <input type="file" id="restoreFileInput" accept=".json,.xlsx,.xls" onchange="handleFileRestore(event)" class="input-dark text-sm" />
+        <button onclick="clearAllLocalData()" class="px-3 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 border border-rose-800 text-rose-300 text-xs">⚠️ Reset Local Cache</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- VAULT & GITHUB SETTINGS MODAL -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-700">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">🔐 Vault Encryption & GitHub Sync</h2>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Your Master Password and GitHub Token stay <strong>100% locally in this browser</strong>. Data is encrypted using <strong>PBKDF2 (310,000 rounds) + AES-256-GCM</strong> before pushing to <code class="text-sky-300">data.json</code> on the isolated <code class="text-sky-300">data</code> branch.
+      </p>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Master Encryption Password (Required for Sync & Encrypted Backups)</label>
+          <input type="password" id="cfgMasterPass" placeholder="Enter strong master password" class="input-dark" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">GitHub Username / Owner</label>
+            <input type="text" id="cfgOwner" placeholder="e.g. amitrathi" class="input-dark" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Repository Name</label>
+            <input type="text" id="cfgRepo" placeholder="e.g. fleet-ledger" class="input-dark" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Target Data Branch</label>
+            <input type="text" id="cfgBranch" value="data" class="input-dark" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Encrypted File Path</label>
+            <input type="text" id="cfgPath" value="data.json" class="input-dark" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">GitHub Fine-Grained Personal Access Token (Contents: Read & Write)</label>
+          <input type="password" id="cfgToken" placeholder="github_pat_..." class="input-dark" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-300 pt-1">
+          <input type="checkbox" id="cfgAutoSync" checked class="rounded" />
+          Enable instant automatic background sync on every change
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 text-sm">Cancel</button>
+        <button onclick="saveVaultConfig()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm">Save & Connect</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ==================== STATE & STORAGE KEYS ====================
+const STORAGE_DATA_KEY = 'fleetvault_ledger_v1';
+const STORAGE_CFG_KEY  = 'fleetvault_config_v1';
+
+let appData = {
+  meta: { version: 1, updatedAt: new Date().toISOString() },
+  vehicles: ['Truck 4471', 'Truck 9164', 'Truck 6671', 'Truck 9961', 'Vitara 9220', 'General / Unassigned'],
+  received: [],
+  expenses: []
+};
+
+let vaultConfig = {
+  masterPass: '',
+  owner: '',
+  repo: '',
+  branch: 'data',
+  path: 'data.json',
+  token: '',
+  autoSync: true
+};
+
+let entryMode = 'expense';
+let syncTimer = null;
+
+// ==================== CRYPTO ENGINE (AES-256-GCM + PBKDF2) ====================
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function bufToB64(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf)));
+}
+function b64ToBuf(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+async function deriveAesKey(password, saltBytes) {
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: saltBytes, iterations: 310000, hash: 'SHA-256' },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+async function encryptPayload(plainObj, password) {
+  if (!password) throw new Error('Master password is required for encryption.');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveAesKey(password, salt);
+  const plaintext = enc.encode(JSON.stringify(plainObj));
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+  return {
+    cipher: 'AES-256-GCM',
+    kdf: 'PBKDF2-SHA256',
+    iterations: 310000,
+    salt: bufToB64(salt),
+    iv: bufToB64(iv),
+    ciphertext: bufToB64(ciphertext),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+async function decryptPayload(envelope, password) {
+  if (!password) throw new Error('Master password is required to decrypt.');
+  const salt = new Uint8Array(b64ToBuf(envelope.salt));
+  const iv = new Uint8Array(b64ToBuf(envelope.iv));
+  const key = await deriveAesKey(password, salt);
+  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, b64ToBuf(envelope.ciphertext));
+  return JSON.parse(dec.decode(decrypted));
+}
+
+// ==================== GITHUB SYNC ENGINE (ISOLATED `data` BRANCH) ====================
+function setSyncStatus(state, text) {
+  const dot = document.getElementById('syncDot');
+  const label = document.getElementById('syncText');
+  label.textContent = text;
+  dot.className = 'w-2 h-2 rounded-full ' + (
+    state === 'ok' ? 'bg-emerald-400' :
+    state === 'syncing' ? 'bg-sky-400 animate-ping' :
+    state === 'err' ? 'bg-rose-500' : 'bg-amber-400'
+  );
+}
+
+function ghHeaders() {
+  return {
+    'Authorization': `Bearer ${vaultConfig.token}`,
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+}
+
+async function ensureBranchExists() {
+  const { owner, repo, branch } = vaultConfig;
+  const refUrl = `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${branch}`;
+  const res = await fetch(refUrl, { headers: ghHeaders() });
+  if (res.ok) return true;
+
+  // Fetch default branch SHA to create isolated `data` branch
+  const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers: ghHeaders() });
+  if (!repoRes.ok) throw new Error('Cannot access repository. Check Owner/Repo/Token.');
+  const repoJson = await repoRes.json();
+  const baseBranch = repoJson.default_branch || 'main';
+  const baseRef = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${baseBranch}`, { headers: ghHeaders() });
+  const baseJson = await baseRef.json();
+
+  const createRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs`, {
+    method: 'POST',
+    headers: ghHeaders(),
+    body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseJson.object.sha })
+  });
+  if (!createRes.ok) throw new Error(`Failed to create '${branch}' branch.`);
+  return true;
+}
+
+async function pushToGitHub() {
+  if (!vaultConfig.token || !vaultConfig.owner || !vaultConfig.repo || !vaultConfig.masterPass) {
+    setSyncStatus('local', 'Local Only (Configure Vault)');
+    return;
+  }
+  try {
+    setSyncStatus('syncing', 'Encrypting & Pushing...');
+    await ensureBranchExists();
+    const { owner, repo, branch, path, masterPass } = vaultConfig;
+    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+
+    // Get existing file SHA if present
+    let sha = undefined;
+    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      sha = existing.sha;
+    }
+
+    const encryptedEnvelope = await encryptPayload(appData, masterPass);
+    const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(encryptedEnvelope, null, 2))));
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: ghHeaders(),
+      body: JSON.stringify({
+        message: `Encrypted fleet sync (${new Date().toISOString()})`,
+        content: contentB64,
+        branch,
+        ...(sha ? { sha } : {})
+      })
+    });
+
+    if (!putRes.ok) {
+      const err = await putRes.json();
+      throw new Error(err.message || 'GitHub push failed');
+    }
+    setSyncStatus('ok', `Synced (${branch})`);
+  } catch (e) {
+    console.error(e);
+    setSyncStatus('err', `Sync Error: ${e.message}`);
+  }
+}
+
+async function pullFromGitHub() {
+  if (!vaultConfig.token || !vaultConfig.owner || !vaultConfig.repo || !vaultConfig.masterPass) {
+    alert('Please configure your Master Password and GitHub details in Vault & GitHub settings first.');
+    return;
+  }
+  try {
+    setSyncStatus('syncing', 'Pulling & Decrypting...');
+    const { owner, repo, branch, path, masterPass } = vaultConfig;
+    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`;
+    const res = await fetch(apiUrl, { headers: ghHeaders() });
+    if (!res.ok) throw new Error('No encrypted data.json found on branch yet.');
+    const fileJson = await res.json();
+    const rawStr = decodeURIComponent(escape(atob(fileJson.content.replace(/\n/g, ''))));
+    const envelope = JSON.parse(rawStr);
+    const decrypted = await decryptPayload(envelope, masterPass);
+    appData = decrypted;
+    localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(appData));
+    refreshAllUI();
+    setSyncStatus('ok', `Synced (${branch})`);
+  } catch (e) {
+    console.error(e);
+    setSyncStatus('err', `Pull Failed: ${e.message}`);
+    alert('Pull/Decrypt failed: ' + e.message);
+  }
+}
+
+function manualSync(dir) {
+  if (dir === 'push') pushToGitHub();
+  else pullFromGitHub();
+}
+
+function persistAndSync() {
+  appData.meta.updatedAt = new Date().toISOString();
+  localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(appData));
+  refreshAllUI();
+  if (vaultConfig.autoSync && vaultConfig.token && vaultConfig.masterPass) {
+    setSyncStatus('syncing', 'Queuing Sync...');
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushToGitHub, 1500);
+  }
+}
+
+// ==================== UI & DATA OPERATIONS ====================
+function fmtINR(num) {
+  return '₹' + Number(num || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+}
+
+function switchTab(tab) {
+  ['dashboard', 'expenses', 'received', 'vehicles', 'backup'].forEach(t => {
+    document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById('tab-' + t);
+    btn.className = 'tab-btn px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap ' +
+      (t === tab ? 'border-sky-400 text-sky-400' : 'border-transparent text-slate-400 hover:text-white');
+  });
+}
+
+function setEntryMode(mode) {
+  entryMode = mode;
+  document.getElementById('modeSpentBtn').className = mode === 'expense'
+    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-rose-600 text-white'
+    : 'px-3 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300';
+  document.getElementById('modeRecBtn').className = mode === 'received'
+    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-emerald-600 text-white'
+    : 'px-3 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300';
+  document.getElementById('qVehicle').disabled = mode === 'received';
+  document.getElementById('qCategory').disabled = mode === 'received';
+  document.getElementById('qPerson').disabled = mode === 'received';
+}
+
+function handleQuickSubmit(e) {
+  e.preventDefault();
+  const date = document.getElementById('qDate').value;
+  const amount = parseFloat(document.getElementById('qAmount').value);
+  const note = document.getElementById('qNote').value.trim();
+  if (!date || isNaN(amount) || amount <= 0) return;
+
+  if (entryMode === 'expense') {
+    appData.expenses.unshift({
+      id: 'EXP-' + Date.now(),
+      date,
+      month: date.slice(0, 7),
+      amount,
+      vehicle: document.getElementById('qVehicle').value,
+      category: document.getElementById('qCategory').value,
+      person: document.getElementById('qPerson').value.trim(),
+      description: note
+    });
+  } else {
+    appData.received.unshift({
+      id: 'REC-' + Date.now(),
+      date,
+      month: date.slice(0, 7),
+      amount,
+      party_or_note: note
+    });
+  }
+  document.getElementById('qAmount').value = '';
+  document.getElementById('qNote').value = '';
+  persistAndSync();
+}
+
+function deleteEntry(type, id) {
+  if (!confirm('Delete this entry?')) return;
+  if (type === 'expense') appData.expenses = appData.expenses.filter(x => x.id !== id);
+  else appData.received = appData.received.filter(x => x.id !== id);
+  persistAndSync();
+}
+
+function renderDashboard() {
+  const totRec = appData.received.reduce((s, x) => s + Number(x.amount), 0);
+  const totSp  = appData.expenses.reduce((s, x) => s + Number(x.amount), 0);
+  const net    = totRec - totSp;
+  const running = appData.expenses
+    .filter(x => ['Fuel (Diesel/Petrol)', 'FASTag / Toll', 'DEF / Urea'].includes(x.category))
+    .reduce((s, x) => s + Number(x.amount), 0);
+
+  document.getElementById('kpiReceived').textContent = fmtINR(totRec);
+  document.getElementById('kpiReceivedCount').textContent = `${appData.received.length} receipts`;
+  document.getElementById('kpiSpent').textContent = fmtINR(totSp);
+  document.getElementById('kpiSpentCount').textContent = `${appData.expenses.length} expenses`;
+  const netEl = document.getElementById('kpiNet');
+  netEl.textContent = (net >= 0 ? '+' : '-') + fmtINR(Math.abs(net));
+  netEl.className = 'text-2xl font-bold mt-1 ' + (net >= 0 ? 'text-emerald-400' : 'text-rose-400');
+  document.getElementById('kpiRunning').textContent = fmtINR(running);
+  document.getElementById('kpiRunningPct').textContent = totSp ? `${((running / totSp) * 100).toFixed(1)}% of total spend` : '0%';
+
+  // Monthly Table
+  const months = {};
+  appData.received.forEach(r => { const m = r.date.slice(0,7); months[m] = months[m] || {r:0,s:0}; months[m].r += Number(r.amount); });
+  appData.expenses.forEach(e => { const m = e.date.slice(0,7); months[m] = months[m] || {r:0,s:0}; months[m].s += Number(e.amount); });
+  const sortedMonths = Object.keys(months).sort().reverse();
+  document.getElementById('monthlyTableBody').innerHTML = sortedMonths.map(m => {
+    const n = months[m].r - months[m].s;
+    return `<tr>
+      <td class="py-2 font-medium text-slate-200">${m}</td>
+      <td class="py-2 text-right text-emerald-400">${fmtINR(months[m].r)}</td>
+      <td class="py-2 text-right text-rose-400">${fmtINR(months[m].s)}</td>
+      <td class="py-2 text-right font-semibold ${n>=0?'text-emerald-300':'text-rose-300'}">${n>=0?'+':'-'}${fmtINR(Math.abs(n))}</td>
+    </tr>`;
+  }).join('');
+
+  renderBars('vehicleBars', groupSum(appData.expenses, 'vehicle'), totSp, 'bg-sky-500');
+  renderBars('categoryBars', groupSum(appData.expenses, 'category'), totSp, 'bg-amber-500');
+  const drivers = groupSum(appData.expenses.filter(x => x.person), 'person').slice(0, 12);
+  renderBars('driverBars', drivers, totSp, 'bg-emerald-500');
+}
+
+function groupSum(arr, key) {
+  const map = {};
+  arr.forEach(item => {
+    const k = item[key] || 'Unassigned';
+    map[k] = (map[k] || 0) + Number(item.amount);
+  });
+  return Object.entries(map).sort((a, b) => b[1] - a[1]);
+}
+
+function renderBars(elId, entries, total, colorClass) {
+  document.getElementById(elId).innerHTML = entries.map(([label, val]) => {
+    const pct = total ? ((val / total) * 100).toFixed(1) : 0;
+    return `<div>
+      <div class="flex justify-between text-xs mb-1">
+        <span class="text-slate-200 font-medium">${label}</span>
+        <span class="text-slate-400">${fmtINR(val)} (${pct}%)</span>
+      </div>
+      <div class="w-full bg-slate-800 rounded-full h-2">
+        <div class="${colorClass} h-2 rounded-full" style="width:${Math.min(100, pct)}%"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderTables() {
+  const q = document.getElementById('filterSearch').value.toLowerCase();
+  const fv = document.getElementById('filterVehicle').value;
+  const fc = document.getElementById('filterCategory').value;
+  const fm = document.getElementById('filterMonth').value;
+
+  const filtered = appData.expenses.filter(x => {
+    if (fv && x.vehicle !== fv) return false;
+    if (fc && x.category !== fc) return false;
+    if (fm && !x.date.startsWith(fm)) return false;
+    if (q && !(`${x.description} ${x.person} ${x.vehicle} ${x.amount}`.toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((a, b) => b.date.localeCompare(a.date));
+
+  const sumFiltered = filtered.reduce((s, x) => s + Number(x.amount), 0);
+  document.getElementById('filteredTotalLabel').textContent = `Showing ${filtered.length} rows: ${fmtINR(sumFiltered)}`;
+
+  document.getElementById('expenseTableBody').innerHTML = filtered.map(x => `
+    <tr class="hover:bg-slate-800/40">
+      <td class="px-4 py-2.5 whitespace-nowrap text-slate-300">${x.date}</td>
+      <td class="px-4 py-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-xs">${x.vehicle}</span></td>
+      <td class="px-4 py-2.5 whitespace-nowrap text-xs text-slate-300">${x.category}</td>
+      <td class="px-4 py-2.5 whitespace-nowrap text-xs text-amber-300">${x.person || '—'}</td>
+      <td class="px-4 py-2.5 text-slate-200">${x.description}</td>
+      <td class="px-4 py-2.5 text-right font-semibold text-rose-400 whitespace-nowrap">${fmtINR(x.amount)}</td>
+      <td class="px-4 py-2.5 text-center"><button onclick="deleteEntry('expense','${x.id}')" class="text-xs text-slate-500 hover:text-rose-400">✕</button></td>
+    </tr>
+  `).join('');
+
+  const sortedRec = [...appData.received].sort((a, b) => b.date.localeCompare(a.date));
+  document.getElementById('receivedTableBody').innerHTML = sortedRec.map(r => `
+    <tr class="hover:bg-slate-800/40">
+      <td class="px-4 py-2.5 whitespace-nowrap text-slate-300">${r.date}</td>
+      <td class="px-4 py-2.5 text-slate-200">${r.party_or_note || 'Client Receipt'}</td>
+      <td class="px-4 py-2.5 text-right font-semibold text-emerald-400 whitespace-nowrap">${fmtINR(r.amount)}</td>
+      <td class="px-4 py-2.5 text-center"><button onclick="deleteEntry('received','${r.id}')" class="text-xs text-slate-500 hover:text-rose-400">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+function populateSelects() {
+  const vehs = [...new Set([...appData.vehicles, ...appData.expenses.map(x => x.vehicle)])];
+  document.getElementById('qVehicle').innerHTML = vehs.map(v => `<option value="${v}">${v}</option>`).join('');
+  document.getElementById('filterVehicle').innerHTML = '<option value="">All Vehicles</option>' + vehs.map(v => `<option value="${v}">${v}</option>`).join('');
+
+  const cats = [...new Set(appData.expenses.map(x => x.category))];
+  document.getElementById('filterCategory').innerHTML = '<option value="">All Categories</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+
+  document.getElementById('vehicleManageList').innerHTML = vehs.map(v => {
+    const tot = appData.expenses.filter(x => x.vehicle === v).reduce((s, x) => s + Number(x.amount), 0);
+    return `<li class="py-2 flex justify-between"><span>${v}</span><span class="text-sky-400 font-semibold">${fmtINR(tot)}</span></li>`;
+  }).join('');
+
+  const people = [...new Set(appData.expenses.map(x => x.person).filter(Boolean))].sort();
+  document.getElementById('driverStatementSelect').innerHTML = people.map(p => `<option value="${p}">${p}</option>`).join('');
+  renderDriverStatement();
+}
+
+function renderDriverStatement() {
+  const person = document.getElementById('driverStatementSelect').value;
+  if (!person) return;
+  const rows = appData.expenses.filter(x => x.person === person).sort((a, b) => b.date.localeCompare(a.date));
+  const tot = rows.reduce((s, x) => s + Number(x.amount), 0);
+  document.getElementById('driverStatementSummary').innerHTML = `<strong>${person}</strong>: ${rows.length} entries totaling <span class="text-amber-400 font-bold">${fmtINR(tot)}</span>`;
+  document.getElementById('driverStatementBody').innerHTML = rows.map(r => `
+    <tr><td class="py-1.5 text-slate-400">${r.date}</td><td class="py-1.5">${r.description}</td><td class="py-1.5 text-right text-rose-300">${fmtINR(r.amount)}</td></tr>
+  `).join('');
+}
+
+function addVehicle() {
+  const val = document.getElementById('newVehicleName').value.trim();
+  if (!val) return;
+  if (!appData.vehicles.includes(val)) appData.vehicles.push(val);
+  document.getElementById('newVehicleName').value = '';
+  persistAndSync();
+}
+
+function refreshAllUI() {
+  populateSelects();
+  renderDashboard();
+  renderTables();
+}
+
+// ==================== BACKUP, RESTORE & EXCEL IMPORT ====================
+async function downloadEncryptedBackup() {
+  if (!vaultConfig.masterPass) { alert('Set a Master Password in Vault & GitHub first.'); openSettingsModal(); return; }
+  const env = await encryptPayload(appData, vaultConfig.masterPass);
+  triggerDownload(JSON.stringify(env, null, 2), `fleetvault-backup-${new Date().toISOString().slice(0,10)}.enc.json`, 'application/json');
+}
+
+function downloadPlainJson() {
+  triggerDownload(JSON.stringify(appData, null, 2), `fleetvault-plain-${new Date().toISOString().slice(0,10)}.json`, 'application/json');
+}
+
+function exportToExcel() {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.expenses), 'Expenses');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.received), 'Received');
+  XLSX.writeFile(wb, `FleetVault-Ledger-${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+function triggerDownload(content, filename, mime) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = filename;
+  a.click();
+}
+
+async function handleFileRestore(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.name.endsWith('.json')) {
+    const parsed = JSON.parse(await file.text());
+    if (parsed.cipher === 'AES-256-GCM') {
+      const pass = vaultConfig.masterPass || prompt('Enter Master Password to decrypt backup:');
+      appData = await decryptPayload(parsed, pass);
+    } else if (parsed.expenses && parsed.received) {
+      appData = parsed;
+    } else {
+      alert('Unrecognized JSON format.'); return;
+    }
+    if (Array.isArray(appData.vehicles) && typeof appData.vehicles[0] === 'object') {
+      appData.vehicles = appData.vehicles.map(v => v.name || v.id);
+    }
+    persistAndSync();
+    alert(`Restored ${appData.received.length} receipts and ${appData.expenses.length} expenses!`);
+  } else {
+    alert('For your initial Excel sheet, import the cleaned clean_truck_data.json file generated alongside this app.');
+  }
+}
+
+function clearAllLocalData() {
+  if (!confirm('Clear all local browser records? Make sure you have synced or downloaded a backup first.')) return;
+  localStorage.removeItem(STORAGE_DATA_KEY);
+  location.reload();
+}
+
+// ==================== SETTINGS MODAL ====================
+function openSettingsModal() {
+  document.getElementById('cfgMasterPass').value = vaultConfig.masterPass || '';
+  document.getElementById('cfgOwner').value = vaultConfig.owner || '';
+  document.getElementById('cfgRepo').value = vaultConfig.repo || '';
+  document.getElementById('cfgBranch').value = vaultConfig.branch || 'data';
+  document.getElementById('cfgPath').value = vaultConfig.path || 'data.json';
+  document.getElementById('cfgToken').value = vaultConfig.token || '';
+  document.getElementById('cfgAutoSync').checked = vaultConfig.autoSync !== false;
+  document.getElementById('settingsModal').classList.remove('hidden');
+  document.getElementById('settingsModal').classList.add('flex');
+}
+
+function closeSettingsModal() {
+  document.getElementById('settingsModal').classList.add('hidden');
+  document.getElementById('settingsModal').classList.remove('flex');
+}
+
+function saveVaultConfig() {
+  vaultConfig = {
+    masterPass: document.getElementById('cfgMasterPass').value,
+    owner: document.getElementById('cfgOwner').value.trim(),
+    repo: document.getElementById('cfgRepo').value.trim(),
+    branch: document.getElementById('cfgBranch').value.trim() || 'data',
+    path: document.getElementById('cfgPath').value.trim() || 'data.json',
+    token: document.getElementById('cfgToken').value.trim(),
+    autoSync: document.getElementById('cfgAutoSync').checked
+  };
+  localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(vaultConfig));
+  closeSettingsModal();
+  pushToGitHub();
+}
+
+// ==================== BOOTSTRAP ====================
+(function init() {
+  document.getElementById('qDate').value = new Date().toISOString().slice(0, 10);
+  const savedCfg = localStorage.getItem(STORAGE_CFG_KEY);
+  if (savedCfg) vaultConfig = { ...vaultConfig, ...JSON.parse(savedCfg) };
+
+  const savedData = localStorage.getItem(STORAGE_DATA_KEY);
+  if (savedData) {
+    appData = JSON.parse(savedData);
+    if (Array.isArray(appData.vehicles) && typeof appData.vehicles[0] === 'object') {
+      appData.vehicles = appData.vehicles.map(v => v.name || v.id);
+    }
+  }
+  refreshAllUI();
+  if (vaultConfig.token && vaultConfig.masterPass) {
+    setSyncStatus('ok', `Ready (${vaultConfig.branch})`);
+  }
+})();
+</script>
+</body>
+</html>
